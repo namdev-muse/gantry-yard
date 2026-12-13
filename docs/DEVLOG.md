@@ -1,0 +1,37 @@
+# Devlog — The Gantry Yard
+
+## v0.1.0 — M1 core (2026-12-14, local build)
+
+First light. The Gantry Yard is game #44 in the rolling sprint
+(second 3D game of the loop), chained from The Beekeeper's Round
+finale. A dawn container port: weathered teal/rust/cream/mustard/
+slate/sage boxes under a rust-orange gantry crane, the MV Dawn
+Ledger at berth behind the yard, harbour water, gulls on lazy
+circles. No neon anywhere near it.
+
+Core verb: tap a bay to lift its top box, tap another bay to drop
+it — one move. The harbour manifest shows the exact target stow per
+bay (bottom first) and stamps bays STOWED as they match; it never
+says which lifts to make. Three hand-crafted yards teach lift/drop,
+buried boxes with blocker parking, and a tight-budget yard (par 5,
+budget 6). Pars are certified by an exact BFS solver in the pure
+sim; random (0/500), always-same-pair and no-input bots fail every
+yard, and even a greedy one-lookahead bot fails all three.
+
+Depth systems are modelled and unit-tested in `physics.js` but
+sealed as "?" manifest chips until M4: crane fuel (every lift
+burns), heavy boxes (reinforced bays only, triple weight) plus
+fragile boxes (nothing on top), and the tide (ship sails at a named
+move). They are designed to collide: fuel prices exploratory lifts,
+weight limits restrict where blockers can park, and the tide
+competes for the same moves both are spending.
+
+Custom-authored identity throughout: manifest-paper panels with
+tape and stamps, riveted steel HUD plate, stencil typography,
+corrugated container textures with painted shipping codes, numbered
+bay plates on the quay.
+
+Tests at M1: smoke 52/52, bot 12/12. Headless render/tail checks
+and the screenshot set run locally; the first milestone run owns
+repo creation, the browser upload, and the live FUN playtest — no
+GO is claimed yet.
