@@ -1,4 +1,4 @@
-// The Gantry Yard v0.1.0 — smoke tests for the pure sim.
+// The Gantry Yard v0.2.0 — smoke tests for the pure sim.
 // Run: node --max-old-space-size=4096 tests/smoke.js
 import fs from 'node:fs';
 import {
@@ -12,8 +12,11 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.1.0', VERSION === '0.1.0', VERSION);
-check('three M1 yards', LEVELS.length === 3);
+check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('twelve yards (M2)', LEVELS.length === 12);
+check('par curve sawtooths upward (4,5,5,6,7,6,7,8,7,8,9,10)',
+  JSON.stringify(LEVELS.map((l) => l.par)) === '[4,5,5,6,7,6,7,8,7,8,9,10]',
+  LEVELS.map((l) => l.par).join(','));
 check('every colour has stencil code + css', Object.values(COLOURS)
   .every((c) => c.code && c.css && c.name));
 
@@ -33,7 +36,7 @@ for (const level of LEVELS) {
     sol && sol.par === level.par, sol && sol.par);
   check(`L${level.id}: budget gives slack over par (par+${level.budget - level.par})`,
     level.budget > level.par && level.budget - level.par <= 2);
-  check(`L${level.id}: depth systems unbound at M1`,
+  check(`L${level.id}: depth systems unbound at M2`,
     level.fuel === null && level.deadline === null && level.weightLimit === null);
 }
 
@@ -162,11 +165,11 @@ function synthetic(overrides) {
 
 // Version consistency across shipped files.
 for (const [file, needle] of [
-  ['package.json', '"version": "0.1.0"'],
-  ['index.html', 'style.css?v=0.1.0'],
-  ['index.html', 'game.js?v=0.1.0'],
-  ['game.js', 'v0.1.0'],
-  ['style.css', 'v0.1.0'],
+  ['package.json', '"version": "0.2.0"'],
+  ['index.html', 'style.css?v=0.2.0'],
+  ['index.html', 'game.js?v=0.2.0'],
+  ['game.js', 'v0.2.0'],
+  ['style.css', 'v0.2.0'],
 ]) {
   const text = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   check(`${file} carries ${needle}`, text.includes(needle));

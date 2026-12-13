@@ -1,4 +1,4 @@
-// The Gantry Yard v0.1.0 — bot harness. The BFS solver route must
+// The Gantry Yard v0.2.0 — bot harness. The BFS solver route must
 // clear every yard at exactly par through public moves; random,
 // always-same-pair and no-input bots must fail every yard.
 // One-strategy play must never win (depth gate).
@@ -76,6 +76,7 @@ for (const level of LEVELS) {
       attempts++;
     }
     console.log(`       (greedy one-lookahead bot: ${s.status} in ${s.moves} moves, ${s.matched}/${level.bays} stowed)`);
+    check(`L${level.id}: greedy one-lookahead bot fails`, s.status !== 'won');
   }
 
   // No-input bot: the yard never stows itself.

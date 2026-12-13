@@ -1,4 +1,4 @@
-// The Gantry Yard v0.1.0 — tail check: deep links, portrait fit and
+// The Gantry Yard v0.2.0 — tail check: deep links, portrait fit and
 // HUD/manifest overflow at the size-sweep viewports.
 // Run: node tests/tail-check.js
 import path from 'node:path';
@@ -64,13 +64,31 @@ for (const [w, h, label] of [[1280, 720, '1280x720'], [1080, 2340, '1080x2340']]
   }
 }
 
+// Yard 12 (cap-5 five-high stack) fits landscape + portrait.
+for (const [w, h, label] of [[1280, 720, '1280x720'], [1080, 2340, '1080x2340']]) {
+  const game = await launchGame({ width: w, height: h });
+  try {
+    await game.goto('?level=12&unlock=1');
+    const inf = await game.page.evaluate(() => window.__gantry.info());
+    check(`${label}: deep link ?level=12 starts yard 12`,
+      inf.levelId === 12 && inf.bays === 6 && inf.par === 10 && inf.budget === 12);
+    await game.page.waitForTimeout(600);
+    const bad = await overflowReport(game.page);
+    check(`${label}: yard 12 HUD/manifest no overflow`, bad.length === 0, bad.join('; '));
+    await game.shot(path.join(SHOTS, `yard12-${label}.png`));
+    check(`${label}: yard 12 zero errors`, game.errors.length === 0, game.errors.join(' | '));
+  } finally {
+    await game.close();
+  }
+}
+
 // Menu at portrait + unlock deep link.
 {
   const game = await launchGame({ width: 1080, height: 2340 });
   try {
     await game.goto('?unlock=1');
     const inf = await game.page.evaluate(() => window.__gantry.info());
-    check('portrait menu: ?unlock=1 unlocks all yards', inf.unlocked === 3);
+    check('portrait menu: ?unlock=1 unlocks all yards', inf.unlocked === 12);
     const bad = await overflowReport(game.page);
     check('portrait menu: panel fits', bad.length === 0, bad.join('; '));
     await game.shot(path.join(SHOTS, 'menu-1080x2340.png'));
