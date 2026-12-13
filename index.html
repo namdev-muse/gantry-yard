@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>The Gantry Yard — a container-yard stacking puzzle</title>
+<meta name="description" content="The Gantry Yard: a 3D container-yard stacking puzzle. Work the gantry crane at dawn, lift and restack weathered boxes bay by bay, and stow every stack exactly as the harbour manifest reads.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css?v=0.1.0">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette" class="vignette" aria-hidden="true"></div>
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<!-- HUD: a riveted harbour plate; moves left is the biggest number -->
+<div id="hud" class="hidden">
+  <div class="hud-plate">
+    <span id="hud-yard">Yard 1 — First Lift</span>
+    <span id="hud-moves-left" title="Moves left before the budget runs out">⚓ 6</span>
+    <span id="hud-moves">Move 0 / 6 · par 4</span>
+    <span id="hud-matched" title="Bays stowed exactly as manifested">Stowed 0/6</span>
+    <span id="hud-score">0 pts</span>
+    <button id="btn-mute-hud" class="rivet-btn" type="button" aria-label="Toggle sound">♪</button>
+    <button id="btn-pause" class="rivet-btn" type="button" aria-label="Pause game">II</button>
+  </div>
+  <div class="hud-track" aria-hidden="true"><span id="hud-bar"></span><span id="hud-par-marker" title="Par"></span></div>
+</div>
+
+<!-- Harbour manifest: the target stow for every bay, bottom first -->
+<div id="manifest" class="hidden" aria-label="Harbour manifest">
+  <p class="manifest-title">Harbour manifest <span>stow bottom → top</span></p>
+  <div id="manifest-rows"></div>
+  <div class="chip-row">
+    <button id="chip-fuel" class="chip chip-locked" type="button">? Crane fuel</button>
+    <button id="chip-heavy" class="chip chip-locked" type="button">? Heavy boxes</button>
+    <button id="chip-tide" class="chip chip-locked" type="button">? The tide</button>
+  </div>
+  <p id="system-line" class="system-line"></p>
+  <p id="hint" class="hint"></p>
+</div>
+
+<p id="controls-line" class="hidden">Tap a bay to lift · tap another to drop · keys 1–6 · arrows choose · Enter lifts/drops · R restow · P pause · M mute</p>
+
+<div id="toast" class="toast" aria-hidden="true"><span id="toast-text"></span></div>
+<div id="intro" class="intro" aria-hidden="true"><span id="intro-text"></span></div>
+<div id="pops" class="pops" aria-hidden="true"></div>
+<div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- Main menu over the live dawn yard -->
+<div id="screen-menu" class="overlay open">
+  <div class="panel panel-menu">
+    <div class="menu-cols"><div class="menu-left">
+      <p class="title-stencil" aria-hidden="true">BERTH 7 · DAWN SHIFT</p>
+      <h1>The Gantry<br>Yard</h1>
+      <p class="title-sub">— lift · swing · stow to the manifest —</p>
+      <p class="menu-blurb">First light on the quay, and the stacks are
+        stowed any-old-how. Work the gantry crane one lift at a time and
+        restack every bay exactly as the harbour manifest reads — before
+        your moves run out and the ship sails without you.</p>
+      <button id="btn-play" class="btn btn-primary" type="button">Start the shift</button>
+      <p id="menu-progress" class="menu-progress">Shift log — no yards stowed yet. The crane is yours.</p>
+      <ul class="menu-systems" aria-label="What binds later in the shift">
+        <li><span class="sys-box sys-fuel" aria-hidden="true"></span>Crane fuel<span>every lift burns</span></li>
+        <li><span class="sys-box sys-heavy" aria-hidden="true"></span>Heavy boxes<span>reinforced bays only</span></li>
+        <li><span class="sys-box sys-tide" aria-hidden="true"></span>The tide<span>the ship sails on time</span></li>
+      </ul>
+    </div><div class="menu-right">
+      <p class="menu-label">Yards on today's manifest</p>
+      <div id="yard-cards" class="yard-cards"></div>
+      <div class="menu-row">
+        <button id="btn-how" class="btn btn-secondary" type="button">How to work the crane</button>
+        <button id="btn-settings" class="btn btn-secondary" type="button">Settings</button>
+        <button id="btn-mute" class="btn btn-secondary" type="button">Sound: on</button>
+      </div>
+      <p class="menu-foot">One tap lifts · one tap drops · the manifest never lies</p>
+    </div></div>
+  </div>
+</div>
+
+<div id="screen-how" class="overlay">
+  <div class="panel">
+    <h2>How to work the crane</h2>
+    <ul class="how-list">
+      <li><strong>Lift</strong> the top box of a bay with one tap (or keys 1–6, or arrows + Enter), then <strong>drop</strong> it on another bay with a second tap. Each lift-and-drop is one move.</li>
+      <li>The <strong>manifest</strong> shows the exact stow for every bay, bottom first. A bay stamped <strong>STOWED</strong> matches; the manifest never tells you which lifts to make.</li>
+      <li>Win by stowing <strong>every bay</strong> within the move budget. Match par for rank S.</li>
+      <li>Work that cannot be done — lifting an empty bay, dropping on a full stack — is refused by name and costs no move.</li>
+      <li>Buried boxes must wait: park the blockers somewhere, in the right order, or pay moves to undo the mess.</li>
+      <li><strong>Crane fuel</strong> (later yards): every lift burns fuel. Wasteful restacking runs the crane dry.</li>
+      <li><strong>Heavy and fragile boxes</strong> (later yards): heavy boxes only land on reinforced bays and count triple against a bay's weight limit; nothing may sit on a fragile box.</li>
+      <li><strong>The tide</strong> (later yards): the ship sails at a named move, budget or no budget. Watch the water rise as it nears.</li>
+    </ul>
+    <button id="btn-how-back" class="btn btn-primary" type="button">Back to the quay</button>
+  </div>
+</div>
+
+<div id="screen-settings" class="overlay">
+  <div class="panel">
+    <h2>Settings</h2>
+    <label class="setting">Volume <input type="range" id="set-volume" min="0" max="100" value="80"></label>
+    <label class="setting"><input type="checkbox" id="set-shake" checked> Screen shake</label>
+    <label class="setting"><input type="checkbox" id="set-flash" checked> Dawn flashes</label>
+    <label class="setting"><input type="checkbox" id="set-music" checked> Harbour music</label>
+    <label class="setting"><input type="checkbox" id="set-sfx" checked> Sound effects</label>
+    <label class="setting"><input type="checkbox" id="set-text"> Large text</label>
+    <label class="setting"><input type="checkbox" id="set-contrast"> High contrast panels</label>
+    <button id="btn-settings-back" class="btn btn-primary" type="button">Back</button>
+  </div>
+</div>
+
+<div id="screen-pause" class="overlay">
+  <div class="panel">
+    <h2>Tea break on the quay</h2>
+    <p class="panel-blurb">The crane idles. The tide does not spend your moves while you rest.</p>
+    <button id="btn-resume" class="btn btn-primary" type="button">Back to the crane</button>
+    <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restow the yard</button>
+    <button id="btn-quit-pause" class="btn btn-secondary" type="button">Back to the manifest</button>
+  </div>
+</div>
+
+<div id="screen-complete" class="overlay">
+  <div class="panel">
+    <p class="title-stencil" aria-hidden="true">MANIFEST SIGNED</p>
+    <h2 id="complete-title">Stowed to the manifest</h2>
+    <p id="complete-rank" class="rank-stamp">S</p>
+    <p id="complete-line" class="panel-blurb"></p>
+    <p id="complete-score" class="score-line"></p>
+    <button id="btn-next" class="btn btn-primary" type="button">Next yard</button>
+    <button id="btn-replay" class="btn btn-secondary" type="button">Work it again</button>
+    <button id="btn-menu-complete" class="btn btn-secondary" type="button">Back to the manifest</button>
+  </div>
+</div>
+
+<div id="screen-gameover" class="overlay">
+  <div class="panel">
+    <p class="title-stencil" aria-hidden="true">SHIP'S BELL</p>
+    <h2 id="gameover-title">Out of moves</h2>
+    <p id="gameover-line" class="panel-blurb"></p>
+    <p id="gameover-score" class="score-line"></p>
+    <button id="btn-retry" class="btn btn-primary" type="button">Restow the yard</button>
+    <button id="btn-menu-gameover" class="btn btn-secondary" type="button">Back to the manifest</button>
+  </div>
+</div>
+
+<script type="module" src="game.js?v=0.1.0"></script>
+</body>
+</html>
