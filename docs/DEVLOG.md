@@ -1,5 +1,16 @@
 # Devlog — The Gantry Yard
 
+## v0.2.0 — M2 level craft (2026-12-14)
+
+Twelve yards on the manifest. Yards 4–12 join the teaching trio
+with a sawtooth par curve (6, 7, 6, 7, 8, 7, 8, 9, 10): crossed
+stacks, a five-bay squeeze, a decoy row, heavy boxes seeded from
+yard 7 (inert until the reinforced-bay page unseals), a four-high
+peel, a twelve-box high stack and Manifest Day. Every par is
+certified by the solver — now exact A* with an unsettled-boxes
+heuristic, because plain BFS drowned in 12-box yards — and random,
+same-pair, greedy and no-input bots fail all twelve.
+
 ## v0.1.0 — M1 core (2026-12-14, local build)
 
 First light. The Gantry Yard is game #44 in the rolling sprint
