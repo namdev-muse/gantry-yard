@@ -1,4 +1,4 @@
-// The Gantry Yard v0.1.0 — deterministic container-yard sim.
+// The Gantry Yard v0.2.0 — deterministic container-yard sim.
 // Pure: no DOM, no canvas, no Math.random. Stacks are arrays of
 // container objects (bottom -> top). One move = crane picks the top
 // container of one bay and drops it on another bay.
@@ -6,7 +6,7 @@
 // are fully modelled here and unit-tested, but M1 yards do not bind
 // them yet — they unlock at M4. The UI shows them as "?" chips.
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 // Container colours: weathered harbour paint, each with a stencil
 // code painted on the box so colour is never the only signal.
@@ -69,6 +69,83 @@ export const LEVELS = [
     budget: 6, par: 5,
     fuel: null, deadline: null, reinforced: [], weightLimit: null,
     hint: 'The rust box is wanted last, not first, and bay 5 is already stowed. One spare bay, one spare move — park the blocker exactly once.',
+  },
+  // M2 yards 4-12: sawtooth curve (pars 6,7,6,7,8,7,8,9,10),
+  // solver-certified. Heavy boxes appear from yard 7 as M4 seeds
+  // (inert while reinforced is empty); M4 will bind fuel from
+  // yard ~4, reinforced bays from ~7 and the tide from ~9, at
+  // figures near par so wasteful restacking runs dry / sails.
+  {
+    id: 4, name: 'Cross Traffic', bays: 6, capacity: 4,
+    start: [['rust'], ['rust', 'cream', 'mustard'], ['teal', 'cream'], [], ['sage'], ['slate']],
+    target: [['teal'], ['rust'], ['cream'], ['mustard'], ['sage', 'slate'], ['rust', 'cream']],
+    budget: 8, par: 6,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Two bays stand empty and every stack is crossed. Build the single-box bays first, then the pairs on top of them.',
+  },
+  {
+    id: 5, name: 'Two Deep', bays: 5, capacity: 4,
+    start: [[], ['sage', 'mustard'], ['cream', 'teal', 'slate'], ['rust'], []],
+    target: [['sage'], ['cream'], ['teal', 'mustard'], ['rust', 'slate'], []],
+    budget: 9, par: 7,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Five bays, and the boxes you want first are two deep. The empty bays are working room — spend them, then clear them.',
+  },
+  {
+    id: 6, name: 'The Decoy Row', bays: 6, capacity: 4,
+    start: [['sage'], [], ['mustard', 'slate', 'teal'], ['rust'], ['teal', 'cream'], []],
+    target: [['slate'], ['teal'], ['mustard'], ['rust'], ['cream', 'teal'], ['sage']],
+    budget: 7, par: 6,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Bay 4 already reads as manifested — leave it standing. One spare move only: every park must earn its keep.',
+  },
+  {
+    id: 7, name: 'Heavy Weather', bays: 6, capacity: 4,
+    start: [['teal:heavy', 'cream'], ['cream', 'rust'], ['mustard'], ['slate', 'rust'], ['sage'], []],
+    target: [['teal'], ['cream'], ['sage'], ['rust'], ['rust', 'mustard'], ['slate', 'cream']],
+    budget: 9, par: 7,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'A heavy teal box sits at the bottom of bay 1, already where the manifest wants it. Work around it — do not lift what is stowed.',
+  },
+  {
+    id: 8, name: 'Full Quay', bays: 6, capacity: 4,
+    start: [['sage'], [], ['sage', 'rust:heavy', 'rust'], ['cream', 'teal', 'mustard'], ['slate', 'teal', 'cream'], []],
+    target: [['teal', 'cream'], ['mustard', 'slate'], ['sage', 'rust'], ['cream', 'teal'], ['rust', 'sage'], []],
+    budget: 10, par: 8,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Every bay wants a pair and bay 6 must end empty. The heavy rust box is buried mid-stack — dig it out last, not first.',
+  },
+  {
+    id: 9, name: 'Rotation', bays: 6, capacity: 4,
+    start: [['cream', 'mustard'], ['sage'], [], ['cream', 'slate', 'rust'], [], ['teal', 'rust']],
+    target: [['rust'], ['cream'], ['mustard'], ['sage'], ['slate'], ['teal', 'rust', 'cream']],
+    budget: 8, par: 7,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Five single bays and one tall stack in bay 6. One spare move: rotate the singles without parking twice.',
+  },
+  {
+    id: 10, name: 'Buried Twice', bays: 6, capacity: 5,
+    start: [[], [], ['cream', 'sage', 'slate', 'teal'], ['mustard', 'cream'], ['teal', 'rust:heavy'], []],
+    target: [['teal'], ['slate'], ['cream', 'sage'], ['rust', 'teal'], ['mustard', 'cream'], []],
+    budget: 10, par: 8,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Bay 3 is stacked four high with the wanted boxes at the bottom. Peel it in manifest order and the yard falls open.',
+  },
+  {
+    id: 11, name: 'The High Stack', bays: 6, capacity: 4,
+    start: [['mustard'], [], ['cream', 'cream'], ['mustard', 'teal', 'sage'], ['rust:heavy', 'rust'], ['slate', 'teal', 'sage', 'slate']],
+    target: [['teal', 'rust'], ['cream', 'mustard'], ['sage', 'slate'], ['mustard', 'cream'], ['rust', 'sage'], ['slate', 'teal']],
+    budget: 11, par: 9,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Twelve boxes, six pairs, one bay stacked to its limit. Free the high stack before you build anything tall.',
+  },
+  {
+    id: 12, name: 'Manifest Day', bays: 6, capacity: 5,
+    start: [['rust', 'slate', 'teal:heavy'], [], ['mustard'], ['teal:heavy', 'sage', 'cream', 'sage', 'rust'], ['cream', 'slate'], ['mustard']],
+    target: [['slate'], ['cream'], ['mustard'], ['teal', 'sage', 'cream'], ['mustard', 'rust', 'slate'], ['rust', 'teal', 'sage']],
+    budget: 12, par: 10,
+    fuel: null, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'The full manifest: two heavy boxes, a five-high stack, and bay 3 already stowed. Plan the whole stow before the first lift.',
   },
 ];
 
@@ -227,7 +304,7 @@ function stateKey(state) {
     .join('|');
 }
 
-// Exact BFS solver: certifies par and returns one optimal route.
+// Exact A* solver: certifies par and returns one optimal route.
 // Respects fuel/deadline/budget and every denial rule, because it
 // searches through applyMove itself. Returns null if unsolvable
 // within budget.
@@ -239,25 +316,79 @@ export function solveLevel(level, fromState = null) {
     level.deadline == null ? Infinity : level.deadline,
     level.fuel == null ? Infinity : level.fuel,
   );
-  const seen = new Map([[stateKey(start), null]]);
-  let frontier = [{ state: start, moves: [] }];
-  while (frontier.length) {
-    const nextFrontier = [];
-    for (const node of frontier) {
-      if (node.moves.length >= limit) continue;
-      for (const move of allMoves(level)) {
-        const result = applyMove(level, node.state, move.from, move.to);
-        if (!result.ok) continue;
-        const moves = [...node.moves, move];
-        if (result.state.status === 'won') return { par: moves.length, moves };
-        if (result.state.status !== 'playing') continue;
-        const key = stateKey(result.state);
-        if (seen.has(key)) continue;
-        seen.set(key, true);
-        nextFrontier.push({ state: result.state, moves });
+  // Exact A*: heuristic = unsettled boxes (not part of a correct
+  // bottom-up prefix). Every unsettled box must be lifted at least
+  // once and one move lifts one box, so h never overestimates and
+  // the first win found is par. Parent pointers keep memory flat.
+  const heuristic = (state) => {
+    let unsettled = 0;
+    for (let b = 0; b < level.bays; b++) {
+      const stack = state.stacks[b];
+      const target = level.target[b];
+      let i = 0;
+      while (i < stack.length && i < target.length
+          && stack[i].colour === target[i]) i++;
+      unsettled += stack.length - i;
+    }
+    return unsettled;
+  };
+  const startKey = stateKey(start);
+  const parent = new Map([[startKey, null]]);
+  const bestG = new Map([[startKey, 0]]);
+  const heap = [{ state: start, key: startKey, g: 0, f: heuristic(start) }];
+  const heapPush = (node) => {
+    heap.push(node);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p].f < heap[i].f
+          || (heap[p].f === heap[i].f && heap[p].g >= heap[i].g)) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const heapPop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1; const r = l + 1; let m = i;
+        if (l < heap.length && (heap[l].f < heap[m].f
+            || (heap[l].f === heap[m].f && heap[l].g > heap[m].g))) m = l;
+        if (r < heap.length && (heap[r].f < heap[m].f
+            || (heap[r].f === heap[m].f && heap[r].g > heap[m].g))) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
       }
     }
-    frontier = nextFrontier;
+    return top;
+  };
+  while (heap.length) {
+    const node = heapPop();
+    if (node.g > bestG.get(node.key)) continue;
+    if (node.g >= limit) continue;
+    for (const move of allMoves(level)) {
+      const result = applyMove(level, node.state, move.from, move.to);
+      if (!result.ok) continue;
+      const g = node.g + 1;
+      const key = stateKey(result.state);
+      if (result.state.status === 'won') {
+        parent.set(key, { prev: node.key, move });
+        const moves = [];
+        for (let k = key; parent.get(k); k = parent.get(k).prev) {
+          moves.unshift(parent.get(k).move);
+        }
+        return { par: moves.length, moves };
+      }
+      if (result.state.status !== 'playing') continue;
+      if (bestG.has(key) && bestG.get(key) <= g) continue;
+      bestG.set(key, g);
+      parent.set(key, { prev: node.key, move });
+      heapPush({ state: result.state, key, g, f: g + heuristic(result.state) });
+    }
   }
   return null;
 }

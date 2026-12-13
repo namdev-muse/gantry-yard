@@ -1,4 +1,4 @@
-/* The Gantry Yard v0.1.0 — harbour manifest / stencil / riveted
+/* The Gantry Yard v0.2.0 — harbour manifest / stencil / riveted
    plate UI kit, custom-authored for this game. Palette: dawn sky,
    weathered teal, rust, cream paper, slate ink, mustard stencil. */
 :root {
@@ -175,8 +175,9 @@ h2 { font-family: var(--font-display); font-weight: 800; text-transform: upperca
   background: linear-gradient(180deg, #3d7d7a, var(--teal-dark));
   font-family: var(--font-stencil); transition: transform .14s, box-shadow .14s;
   box-shadow: 0 5px 14px rgba(34,48,58,.35); }
-.yard-card:nth-child(2) { background: linear-gradient(180deg, #c2613a, var(--rust-dark)); }
-.yard-card:nth-child(3) { background: linear-gradient(180deg, #5a7285, #37495a); }
+.yard-card:nth-child(3n+2) { background: linear-gradient(180deg, #c2613a, var(--rust-dark)); }
+.yard-card:nth-child(3n) { background: linear-gradient(180deg, #5a7285, #37495a); }
+.yard-card:nth-child(4n) { background: linear-gradient(180deg, #8ba374, #5c7350); }
 .yard-card::after { content: ""; position: absolute; inset: 0; border-radius: 3px; pointer-events: none;
   background: repeating-linear-gradient(90deg, rgba(255,255,255,.09) 0 4px, transparent 4px 11px); }
 .yard-card:hover:not(:disabled), .yard-card:focus-visible { transform: translateY(-4px) rotate(-.6deg);

@@ -33,17 +33,27 @@ weight) and **fragile boxes** (nothing on top), and **the tide**
 already modelled and unit-tested in the sim; they unlock as the
 sprint's milestones land.
 
-## Yards (v0.1.0)
+## Yards (v0.2.0)
 
 | Yard | Name | Teaches | Par | Budget |
 | --- | --- | --- | --- | --- |
 | 1 | First Lift | lift, swing, drop to the manifest | 4 | 6 |
 | 2 | Buried Under | parking blockers to reach buried boxes | 5 | 7 |
 | 3 | Tight Tide | one spare move, park exactly once | 5 | 6 |
+| 4 | Cross Traffic | crossed stacks, build singles before pairs | 6 | 8 |
+| 5 | Two Deep | five bays, wanted boxes two deep | 7 | 9 |
+| 6 | The Decoy Row | leave the stowed bay standing | 6 | 7 |
+| 7 | Heavy Weather | a heavy box already stowed — work around it | 7 | 9 |
+| 8 | Full Quay | six pairs, one bay must end empty | 8 | 10 |
+| 9 | Rotation | five singles and one tall stack | 7 | 8 |
+| 10 | Buried Twice | peel a four-high stack in manifest order | 8 | 10 |
+| 11 | The High Stack | twelve boxes, free the limit stack first | 9 | 11 |
+| 12 | Manifest Day | two heavy boxes, five-high stack, full plan | 10 | 12 |
 
-Pars are certified by an exact BFS solver over crane moves, and bot
-tests prove random, always-same-pair and no-input play fail every
-yard (random wins 0/500 seeded trials per yard).
+Pars sawtooth upward (4, 5, 5, 6, 7, 6, 7, 8, 7, 8, 9, 10) and are
+certified by an exact A* solver over crane moves; bot tests prove
+random, always-same-pair, greedy one-lookahead and no-input play
+fail every yard (random wins 0/500 seeded trials per yard).
 
 ## Tech
 
@@ -51,7 +61,7 @@ yard (random wins 0/500 seeded trials per yard).
   files on GitHub Pages. Desktop-first (1920×1080 mouse + keyboard),
   portrait-safe.
 - `physics.js` is a pure deterministic sim (no DOM, no
-  `Math.random`): stack state, named denials, win check, exact BFS
+  `Math.random`): stack state, named denials, win check, exact A*
   solver, and the fuel/heavy/fragile/tide depth systems.
 - `game.js` owns the dawn quay scene (gantry crane hero, ship at
   berth, harbour water, gulls), crane lift/swing/drop animation,

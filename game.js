@@ -1,4 +1,4 @@
-// The Gantry Yard v0.1.0 — 3D container-yard stacking puzzle.
+// The Gantry Yard v0.2.0 — 3D container-yard stacking puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. Sim in
 // physics.js (pure/deterministic); this file owns scene, crane
 // animation, manifest UI, audio and input. Discrete taps only.
@@ -194,11 +194,11 @@ function containerTexture(colour, kind) {
     if (kind === 'heavy') {
       g.fillStyle = 'rgba(20,26,32,0.85)'; g.fillRect(0, h - 58, w, 42);
       g.fillStyle = '#f3ead6'; g.font = '800 34px "Arial Narrow", Arial, sans-serif';
-      g.fillText('HEAVY — REINFORCED BAY ONLY', 30, h - 26);
+      g.fillText('HEAVY LIFT', 30, h - 26);
     } else if (kind === 'fragile') {
       g.fillStyle = 'rgba(243,234,214,0.92)'; g.fillRect(0, h - 58, w, 42);
       g.fillStyle = '#a33b2a'; g.font = '800 34px "Arial Narrow", Arial, sans-serif';
-      g.fillText('FRAGILE — NOTHING ON TOP', 30, h - 26);
+      g.fillText('FRAGILE', 30, h - 26);
     }
   });
   containerTexCache.set(key, tex);
