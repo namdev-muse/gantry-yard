@@ -1,4 +1,4 @@
-// The Gantry Yard v0.3.0 — headless render + interaction check.
+// The Gantry Yard v0.4.0 — headless render + interaction check.
 // Drives the real game through its public hooks, keys and buttons:
 // menu, a full solver-route win on yard 1, named denials, pause,
 // settings/accessibility toggles, restart and a budget game-over.
@@ -24,7 +24,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await info(page);
-  check('menu renders over the live yard', inf.screen === 'menu' && inf.version === '0.3.0');
+  check('menu renders over the live yard', inf.screen === 'menu' && inf.version === '0.4.0');
   check('menu shows 12 yard cards', await page.locator('.yard-card').count() === 12);
   check('yard 2 locked before any clear',
     await page.locator('.yard-card').nth(1).isDisabled());
@@ -149,6 +149,47 @@ try {
   check('holding prompt names heavy boxes',
     (await page.locator('#toast-text').textContent()).includes('heavy rust'));
   await tap(page, 2); // set it back down
+
+  // M4 fuel: yard 4 chip is a live gauge; a long swing burns 2.
+  await page.evaluate(() => window.__gantry.startLevel(4));
+  await page.waitForTimeout(500);
+  inf = await info(page);
+  check('yard 4 fuel bound at 10', inf.fuelLeft === 10, JSON.stringify(inf));
+  check('fuel chip unsealed into a live gauge',
+    (await page.locator('#chip-fuel').textContent()).includes('Fuel 10')
+    && await page.locator('#chip-fuel.chip-live').count() === 1);
+  check('fuel teach line on the manifest',
+    (await page.locator('#system-line').textContent()).includes('crane fuel'));
+  await tap(page, 0); await tap(page, 5); // rust bay1 -> bay6, long swing
+  inf = await info(page);
+  check('long swing burns 2 fuel', inf.fuelLeft === 8 && inf.moves === 1,
+    JSON.stringify(inf));
+  await game.shot(path.join(SHOTS, 'yard4-fuel-1280x720.png'));
+
+  // M4 heavy/reinforced: yard 7 heavy teal only lands on R bays.
+  await page.evaluate(() => window.__gantry.startLevel(7));
+  await page.waitForTimeout(500);
+  check('heavy chip names reinforced bays',
+    (await page.locator('#chip-heavy').textContent()).includes('1·3·6'));
+  await tap(page, 0); await tap(page, 5); // cream off the heavy box
+  await tap(page, 0); // lift heavy teal
+  await tap(page, 1); // bay 2 is not reinforced -> named denial
+  inf = await info(page);
+  check('heavy onto plain bay denied, still holding, no move spent',
+    inf.holding === 0 && inf.moves === 1, JSON.stringify(inf));
+  check('overweight denial names reinforced bays',
+    (await page.locator('#toast-text').textContent()).includes('reinforced'));
+  await tap(page, 0); // set it back down
+  await game.shot(path.join(SHOTS, 'yard7-reinforced-1280x720.png'));
+
+  // M4 tide: yard 9 chip counts down to the sailing move.
+  await page.evaluate(() => window.__gantry.startLevel(9));
+  await page.waitForTimeout(500);
+  inf = await info(page);
+  check('yard 9 tide bound at move 8', inf.deadline === 8, JSON.stringify(inf));
+  check('tide chip unsealed into a countdown',
+    (await page.locator('#chip-tide').textContent()).includes('Tide in 8'));
+  await game.shot(path.join(SHOTS, 'yard9-tide-1280x720.png'));
 
   // Budget game-over: shuttle one box until the budget is spent.
   await page.evaluate(() => window.__gantry.startLevel(3));

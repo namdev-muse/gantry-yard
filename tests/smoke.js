@@ -1,9 +1,9 @@
-// The Gantry Yard v0.3.0 — smoke tests for the pure sim.
+// The Gantry Yard v0.4.0 — smoke tests for the pure sim.
 // Run: node --max-old-space-size=4096 tests/smoke.js
 import fs from 'node:fs';
 import {
   VERSION, COLOURS, LEVELS, createGame, applyMove, validatePick,
-  validateDrop, solveLevel, scoreFor, rankFor, bayMatches, capacityOf,
+  validateDrop, solveLevel, scoreFor, rankFor, bayMatches, capacityOf, fuelCost,
 } from '../physics.js';
 
 let passed = 0; let failed = 0;
@@ -12,7 +12,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.3.0', VERSION === '0.3.0', VERSION);
+check('version is 0.4.0', VERSION === '0.4.0', VERSION);
 check('twelve yards (M2)', LEVELS.length === 12);
 check('par curve sawtooths upward (4,5,5,6,7,6,7,8,7,8,9,10)',
   JSON.stringify(LEVELS.map((l) => l.par)) === '[4,5,5,6,7,6,7,8,7,8,9,10]',
@@ -36,8 +36,24 @@ for (const level of LEVELS) {
     sol && sol.par === level.par, sol && sol.par);
   check(`L${level.id}: budget gives slack over par (par+${level.budget - level.par})`,
     level.budget > level.par && level.budget - level.par <= 2);
-  check(`L${level.id}: depth systems unbound at M2`,
-    level.fuel === null && level.deadline === null && level.weightLimit === null);
+  // M4 binding schedule: fuel 4+, fragile 6+, reinforced 7+, tide 9+.
+  check(`L${level.id}: depth systems bind on schedule`,
+    (level.id < 4) === (level.fuel === null)
+    && (level.id < 9) === (level.deadline === null)
+    && ([7, 8, 10, 11, 12].includes(level.id)) === (level.reinforced.length > 0),
+    `fuel=${level.fuel} reinf=${level.reinforced} tide=${level.deadline}`);
+  if ([6, 8, 9, 10, 11, 12].includes(level.id)) {
+    check(`L${level.id}: a fragile box is in the yard`,
+      level.start.flat().some((spec) => spec.endsWith(':fragile')));
+  }
+  if (level.fuel != null) {
+    // Solver route must fit the tank; cutting 3 fuel must break
+    // late yards (fuel genuinely binds, not decoration).
+    let fs = createGame(level); let used = 0;
+    for (const m of sol.moves) { used += fuelCost(level, fs, m.from, m.to); fs = applyMove(level, fs, m.from, m.to).state; }
+    check(`L${level.id}: solver route fits fuel (${used}/${level.fuel})`,
+      fs.status === 'won' && used <= level.fuel);
+  }
 }
 
 // Named denials cost nothing.
@@ -150,6 +166,37 @@ function synthetic(overrides) {
   // Solver respects the systems: fuel 0 makes it unsolvable.
   check('solver respects fuel (0 fuel = unsolvable)',
     solveLevel(synthetic({ fuel: 0 })) === null);
+  // M4 fuel costs: heavy +1, long swing (4+ bays) +1, both stack.
+  const costLevel = { ...LEVELS[11] };
+  const costState = createGame(costLevel);
+  check('fuel cost: short standard swing burns 1',
+    fuelCost(costLevel, costState, 4, 5) === 1);
+  check('fuel cost: long swing burns 2',
+    fuelCost(costLevel, costState, 5, 0) === 2);
+  check('fuel cost: heavy long swing burns 3',
+    fuelCost(costLevel, costState, 0, 5) === 3);
+  // Insufficient fuel for a swing is a named denial, costs nothing.
+  const dryLevel = synthetic({
+    start: [['teal', 'rust:heavy'], ['cream'], []],
+    target: [['teal'], ['cream'], ['rust']], fuel: 1, reinforced: [2],
+  });
+  const dry = applyMove(dryLevel, createGame(dryLevel), 0, 2);
+  check('heavy lift on 1 fuel denied by name, nothing spent',
+    !dry.ok && dry.reason === 'fuel-dry' && dry.state.moves === 0
+    && dry.state.fuelLeft === 1, dry.message);
+  // Fuel binds late yards: 2 less fuel makes 11/12 unsolvable.
+  for (const id of [11, 12]) {
+    const lv = LEVELS[id - 1];
+    check(`L${id}: fuel-2 is unsolvable (fuel binds)`,
+      solveLevel({ ...lv, fuel: lv.fuel - 2 }) === null);
+  }
+  // Diesel to spare scores.
+  const y12 = LEVELS[11];
+  let ys = createGame(y12);
+  for (const m of solveLevel(y12).moves) ys = applyMove(y12, ys, m.from, m.to).state;
+  check('score includes fuel-spare bonus',
+    scoreFor(y12, ys) === 600 + 1000 + 2 * 150 + 250 + ys.fuelLeft * 25,
+    `${scoreFor(y12, ys)} fuelLeft=${ys.fuelLeft}`);
   check('solver respects reinforced bays',
     solveLevel(synthetic({ reinforced: [2] })) !== null);
 }
@@ -170,11 +217,11 @@ function synthetic(overrides) {
 
 // Version consistency across shipped files.
 for (const [file, needle] of [
-  ['package.json', '"version": "0.3.0"'],
-  ['index.html', 'style.css?v=0.3.0'],
-  ['index.html', 'game.js?v=0.3.0'],
-  ['game.js', 'v0.3.0'],
-  ['style.css', 'v0.3.0'],
+  ['package.json', '"version": "0.4.0"'],
+  ['index.html', 'style.css?v=0.4.0'],
+  ['index.html', 'game.js?v=0.4.0'],
+  ['game.js', 'v0.4.0'],
+  ['style.css', 'v0.4.0'],
 ]) {
   const text = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   check(`${file} carries ${needle}`, text.includes(needle));

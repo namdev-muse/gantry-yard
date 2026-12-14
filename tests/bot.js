@@ -1,4 +1,4 @@
-// The Gantry Yard v0.3.0 — bot harness. The BFS solver route must
+// The Gantry Yard v0.4.0 — bot harness. The BFS solver route must
 // clear every yard at exactly par through public moves; random,
 // always-same-pair and no-input bots must fail every yard.
 // One-strategy play must never win (depth gate).
@@ -77,6 +77,33 @@ for (const level of LEVELS) {
     }
     console.log(`       (greedy one-lookahead bot: ${s.status} in ${s.moves} moves, ${s.matched}/${level.bays} stowed)`);
     check(`L${level.id}: greedy one-lookahead bot fails`, s.status !== 'won');
+  }
+
+  // Never-park bot (M4 depth gate): only drops a box where it is
+  // the manifest's next box for that bay — never parks a blocker.
+  // Buried boxes make this fail; late yards must defeat it.
+  {
+    let s = createGame(level);
+    let attempts = 0;
+    while (s.status === 'playing' && attempts < 60) {
+      let chosen = null;
+      for (const m of moves) {
+        const dest = s.stacks[m.to];
+        const box = s.stacks[m.from][s.stacks[m.from].length - 1];
+        if (!box) continue;
+        const target = level.target[m.to];
+        const prefixOk = dest.every((c, i) => c.colour === target[i]);
+        if (prefixOk && target[dest.length] === box.colour
+            && applyMove(level, s, m.from, m.to).ok) { chosen = m; break; }
+      }
+      if (!chosen) break;
+      s = applyMove(level, s, chosen.from, chosen.to).state;
+      attempts++;
+    }
+    console.log(`       (never-park bot: ${s.status} in ${s.moves} moves, ${s.matched}/${level.bays} stowed)`);
+    // Yard 1 is direct lifts by design; from yard 2 on, parking is
+    // mandatory and never-park must fail (M4 depth gate).
+    if (level.id >= 2) check(`L${level.id}: never-park bot fails`, s.status !== 'won');
   }
 
   // No-input bot: the yard never stows itself.

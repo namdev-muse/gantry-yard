@@ -1,4 +1,4 @@
-// The Gantry Yard v0.3.0 — capture the README / scorecard set:
+// The Gantry Yard v0.4.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a crane
 // mid-lift motion sequence, complete and game-over states.
 // Run: node tests/screenshots.js
@@ -55,6 +55,10 @@ async function tap(page, bay) {
     }
     await page.waitForTimeout(1500);
     check('gameover-1280x720', await game.shot(path.join(OUT, 'gameover-1280x720.png')));
+    // Combined-systems yard 12 (fuel + heavy + fragile + tide).
+    await page.evaluate(() => window.__gantry.startLevel(12));
+    await page.waitForTimeout(900);
+    check('yard12-combined-1280x720', await game.shot(path.join(OUT, 'yard12-combined-1280x720.png')));
     check('desktop: zero errors', game.errors.length === 0, game.errors.join(' | '));
   } finally { await game.close(); }
 }
