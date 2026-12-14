@@ -1,4 +1,4 @@
-/* The Gantry Yard v0.5.0 — harbour manifest / stencil / riveted
+/* The Gantry Yard v1.0.0 — harbour manifest / stencil / riveted
    plate UI kit, custom-authored for this game. Palette: dawn sky,
    weathered teal, rust, cream paper, slate ink, mustard stencil. */
 :root {
@@ -342,3 +342,11 @@ body.high-contrast .hint, body.high-contrast .menu-blurb { color: #10181e; }
   .hud-plate { flex-wrap: wrap; }
   #hud-yard { max-width: 60vw; }
 }
+
+/* ---- M6 release polish: card meta wraps instead of ellipsising,
+   tagline stays one line, HUD rivets clear the plate edge ---- */
+.yard-card .yc-meta, .yard-card .yc-best { white-space: normal; overflow: visible;
+  text-overflow: clip; line-height: 1.35; font-size: 10.5px; }
+.title-sub { white-space: nowrap; font-size: clamp(11px, 1.35vw, 13px); letter-spacing: .18em; }
+.hud-plate::before { top: 5px; line-height: 1; }
+.hud-plate::after { bottom: 5px; line-height: 1; }

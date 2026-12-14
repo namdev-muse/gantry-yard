@@ -1,4 +1,4 @@
-// The Gantry Yard v0.5.0 — deterministic container-yard sim.
+// The Gantry Yard v1.0.0 — deterministic container-yard sim.
 // Pure: no DOM, no canvas, no Math.random. Stacks are arrays of
 // container objects (bottom -> top). One move = crane picks the top
 // container of one bay and drops it on another bay.
@@ -11,7 +11,7 @@
 // a blocker and how far you haul it are fuel decisions, and a route
 // that saves fuel with extra short hops can still miss the tide.
 
-export const VERSION = '0.5.0';
+export const VERSION = '1.0.0';
 
 // Container colours: weathered harbour paint, each with a stencil
 // code painted on the box so colour is never the only signal.
