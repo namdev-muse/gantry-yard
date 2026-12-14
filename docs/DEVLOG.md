@@ -1,5 +1,18 @@
 # Devlog — The Gantry Yard
 
+## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-14)
+
+Authored-forms pass on the dawn port: containers gained corrugated
+roofs and twin-door ends with locking rods, fragile boxes got cream
+guard rails and rust corner caps, heavy boxes a steel skid and
+lashing chains. The crane carries a BERTH 7 nameplate, festoon
+lamps and hazard-striped leg bases; a sister crane and headland
+close the horizon, rope coils and pallets dress the foreground,
+and the sky shader gained a dawn sun glow with dithering against
+banding. The menu panel slimmed so the live yard breathes behind
+it, the HUD anchor and manifest chips no longer wrap, and the
+portrait camera moved in so the quay fills the frame.
+
 ## v0.4.0 — M4 depth systems bind (2026-12-14)
 
 The sealed manifest pages unseal, one at a time, each taught on
