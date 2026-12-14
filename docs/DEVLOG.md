@@ -1,5 +1,24 @@
 # Devlog — The Gantry Yard
 
+## v0.4.0 — M4 depth systems bind (2026-12-14)
+
+The sealed manifest pages unseal, one at a time, each taught on
+the yard that introduces it: crane fuel at yard 4, fragile boxes
+at 6, heavy boxes on reinforced bays (with per-bay weight limits)
+at 7, the tide at 9 — then combined yards where all three
+collide. Fuel is deliberately not a second move budget: a lift
+burns 1, a heavy lift +1, a long swing of 4+ bays +1, so parking
+a blocker near vs far is a real decision, and a fuel-lean route
+of extra short hops can still miss the ship. Reinforced bays got
+steel corner posts and R plates on the quay, the harbour water
+climbs as the sailing move nears, the anchor number counts to
+whichever limit binds first, and diesel to spare scores points.
+Pars were re-certified by the solver under the bound systems
+(unchanged: 4,5,5,6,7,6,7,8,7,8,9,10); cutting 2 fuel makes
+yards 11–12 unsolvable, and a never-park bot now joins the
+one-strategy bots that fail. The holding prompt also stays up
+while the crane holds a box, and score pops got a readable pill.
+
 ## v0.3.0 — M3 feel (2026-12-14)
 
 The crane got its weight. Held boxes now swing on a real pendulum
