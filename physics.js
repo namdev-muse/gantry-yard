@@ -1,12 +1,17 @@
-// The Gantry Yard v0.3.0 — deterministic container-yard sim.
+// The Gantry Yard v0.4.0 — deterministic container-yard sim.
 // Pure: no DOM, no canvas, no Math.random. Stacks are arrays of
 // container objects (bottom -> top). One move = crane picks the top
 // container of one bay and drops it on another bay.
-// Depth systems (fuel / heavy+reinforced / tide deadline / fragile)
-// are fully modelled here and unit-tested, but M1 yards do not bind
-// them yet — they unlock at M4. The UI shows them as "?" chips.
+// Depth systems bind from M4, one at a time: crane fuel (yard 4+),
+// fragile boxes (yard 6+), heavy boxes on reinforced bays with a
+// per-bay weight limit (yard 7+), the tide deadline (yard 9+),
+// then combined yards where all three collide. Yards 1-3 keep the
+// sealed "?" chips. Fuel is not a second move budget: a lift costs
+// 1, a heavy lift +1, a long swing (4+ bays) +1 — so where you park
+// a blocker and how far you haul it are fuel decisions, and a route
+// that saves fuel with extra short hops can still miss the tide.
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 // Container colours: weathered harbour paint, each with a stencil
 // code painted on the box so colour is never the only signal.
@@ -71,81 +76,85 @@ export const LEVELS = [
     hint: 'The rust box is wanted last, not first, and bay 5 is already stowed. One spare bay, one spare move — park the blocker exactly once.',
   },
   // M2 yards 4-12: sawtooth curve (pars 6,7,6,7,8,7,8,9,10),
-  // solver-certified. Heavy boxes appear from yard 7 as M4 seeds
-  // (inert while reinforced is empty); M4 will bind fuel from
-  // yard ~4, reinforced bays from ~7 and the tide from ~9, at
-  // figures near par so wasteful restacking runs dry / sails.
+  // solver-certified. M4 binds the depth systems on them: fuel
+  // from yard 4, fragile from 6, reinforced/weight from 7, tide
+  // from 9 — pars re-certified under the bound systems, fuel set
+  // at the cheapest par route + 1..3 so waste runs the crane dry.
   {
     id: 4, name: 'Cross Traffic', bays: 6, capacity: 4,
     start: [['rust'], ['rust', 'cream', 'mustard'], ['teal', 'cream'], [], ['sage'], ['slate']],
     target: [['teal'], ['rust'], ['cream'], ['mustard'], ['sage', 'slate'], ['rust', 'cream']],
     budget: 8, par: 6,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Two bays stand empty and every stack is crossed. Build the single-box bays first, then the pairs on top of them.',
+    fuel: 10, deadline: null, reinforced: [], weightLimit: null,
+    teach: 'New page unsealed — crane fuel: every lift burns 1, a long swing of 4+ bays burns 1 extra. Park blockers near, not far.',
+    hint: 'Two bays stand empty and every stack is crossed. Build the single-box bays first, then the pairs on top of them — and mind the fuel gauge.',
   },
   {
     id: 5, name: 'Two Deep', bays: 5, capacity: 4,
     start: [[], ['sage', 'mustard'], ['cream', 'teal', 'slate'], ['rust'], []],
     target: [['sage'], ['cream'], ['teal', 'mustard'], ['rust', 'slate'], []],
     budget: 9, par: 7,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Five bays, and the boxes you want first are two deep. The empty bays are working room — spend them, then clear them.',
+    fuel: 9, deadline: null, reinforced: [], weightLimit: null,
+    hint: 'Five bays, wanted boxes two deep, and fuel for barely more than par. Short hops between neighbouring bays are cheap — long hauls are not.',
   },
   {
     id: 6, name: 'The Decoy Row', bays: 6, capacity: 4,
-    start: [['sage'], [], ['mustard', 'slate', 'teal'], ['rust'], ['teal', 'cream'], []],
+    start: [['sage'], [], ['mustard', 'slate', 'teal:fragile'], ['rust'], ['teal', 'cream'], []],
     target: [['slate'], ['teal'], ['mustard'], ['rust'], ['cream', 'teal'], ['sage']],
     budget: 7, par: 6,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Bay 4 already reads as manifested — leave it standing. One spare move only: every park must earn its keep.',
+    fuel: 9, deadline: null, reinforced: [], weightLimit: null,
+    teach: 'New page unsealed — fragile boxes: the FRAGILE teal box in bay 3 may carry nothing on top. It must finish on top of its stack.',
+    hint: 'Bay 4 already reads as manifested — leave it standing. The fragile teal box cannot be parked under anything, and there is one spare move only.',
   },
   {
     id: 7, name: 'Heavy Weather', bays: 6, capacity: 4,
     start: [['teal:heavy', 'cream'], ['cream', 'rust'], ['mustard'], ['slate', 'rust'], ['sage'], []],
     target: [['teal'], ['cream'], ['sage'], ['rust'], ['rust', 'mustard'], ['slate', 'cream']],
     budget: 9, par: 7,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'A heavy teal box sits at the bottom of bay 1, already where the manifest wants it. Work around it — do not lift what is stowed.',
+    fuel: 10, deadline: null, reinforced: [0, 2, 5], weightLimit: 4,
+    teach: 'New page unsealed — heavy boxes: they land only on reinforced bays (marked R: bays 1, 3, 6), weigh triple, and burn extra fuel.',
+    hint: 'A heavy teal box sits at the bottom of bay 1, already where the manifest wants it. Work around it — lifting it means a reinforced bay and double fuel.',
   },
   {
     id: 8, name: 'Full Quay', bays: 6, capacity: 4,
-    start: [['sage'], [], ['sage', 'rust:heavy', 'rust'], ['cream', 'teal', 'mustard'], ['slate', 'teal', 'cream'], []],
+    start: [['sage'], [], ['sage', 'rust:heavy', 'rust'], ['cream', 'teal', 'mustard'], ['slate', 'teal', 'cream:fragile'], []],
     target: [['teal', 'cream'], ['mustard', 'slate'], ['sage', 'rust'], ['cream', 'teal'], ['rust', 'sage'], []],
     budget: 10, par: 8,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Every bay wants a pair and bay 6 must end empty. The heavy rust box is buried mid-stack — dig it out last, not first.',
+    fuel: 11, deadline: null, reinforced: [2, 4, 5], weightLimit: 4,
+    hint: 'Every bay wants a pair and bay 6 must end empty. The heavy rust box is buried mid-stack and the fragile cream must finish on top — fuel allows one wasted haul, no more.',
   },
   {
     id: 9, name: 'Rotation', bays: 6, capacity: 4,
-    start: [['cream', 'mustard'], ['sage'], [], ['cream', 'slate', 'rust'], [], ['teal', 'rust']],
+    start: [['cream', 'mustard:fragile'], ['sage'], [], ['cream', 'slate', 'rust'], [], ['teal', 'rust']],
     target: [['rust'], ['cream'], ['mustard'], ['sage'], ['slate'], ['teal', 'rust', 'cream']],
     budget: 8, par: 7,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Five single bays and one tall stack in bay 6. One spare move: rotate the singles without parking twice.',
+    fuel: 10, deadline: 8, reinforced: [], weightLimit: 4,
+    teach: 'New page unsealed — the tide: the ship sails after move 8, budget or no budget. Watch the harbour water rise as it nears.',
+    hint: 'Five single bays, one tall stack, a fragile mustard box, and the ship sails after move 8. Rotate the singles without parking twice.',
   },
   {
     id: 10, name: 'Buried Twice', bays: 6, capacity: 5,
-    start: [[], [], ['cream', 'sage', 'slate', 'teal'], ['mustard', 'cream'], ['teal', 'rust:heavy'], []],
+    start: [[], [], ['cream', 'sage', 'slate:fragile', 'teal'], ['mustard', 'cream'], ['teal', 'rust:heavy'], []],
     target: [['teal'], ['slate'], ['cream', 'sage'], ['rust', 'teal'], ['mustard', 'cream'], []],
     budget: 10, par: 8,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Bay 3 is stacked four high with the wanted boxes at the bottom. Peel it in manifest order and the yard falls open.',
+    fuel: 12, deadline: 9, reinforced: [0, 3, 5], weightLimit: 4,
+    hint: 'Bay 3 is stacked four high, the fragile slate buried in it, and the tide sails after move 9 — a move before the budget ends. Peel in manifest order.',
   },
   {
     id: 11, name: 'The High Stack', bays: 6, capacity: 4,
-    start: [['mustard'], [], ['cream', 'cream'], ['mustard', 'teal', 'sage'], ['rust:heavy', 'rust'], ['slate', 'teal', 'sage', 'slate']],
+    start: [['mustard'], [], ['cream', 'cream:fragile'], ['mustard', 'teal', 'sage'], ['rust:heavy', 'rust'], ['slate', 'teal', 'sage', 'slate']],
     target: [['teal', 'rust'], ['cream', 'mustard'], ['sage', 'slate'], ['mustard', 'cream'], ['rust', 'sage'], ['slate', 'teal']],
     budget: 11, par: 9,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'Twelve boxes, six pairs, one bay stacked to its limit. Free the high stack before you build anything tall.',
+    fuel: 11, deadline: 10, reinforced: [0, 4, 5], weightLimit: 5,
+    hint: 'Twelve boxes, six pairs, one bay at its limit, a fragile cream, and the tide after move 10. Free the high stack before you build anything tall.',
   },
   {
     id: 12, name: 'Manifest Day', bays: 6, capacity: 5,
-    start: [['rust', 'slate', 'teal:heavy'], [], ['mustard'], ['teal:heavy', 'sage', 'cream', 'sage', 'rust'], ['cream', 'slate'], ['mustard']],
+    start: [['rust', 'slate', 'teal:heavy'], [], ['mustard'], ['teal:heavy', 'sage', 'cream', 'sage', 'rust'], ['cream', 'slate:fragile'], ['mustard']],
     target: [['slate'], ['cream'], ['mustard'], ['teal', 'sage', 'cream'], ['mustard', 'rust', 'slate'], ['rust', 'teal', 'sage']],
     budget: 12, par: 10,
-    fuel: null, deadline: null, reinforced: [], weightLimit: null,
-    hint: 'The full manifest: two heavy boxes, a five-high stack, and bay 3 already stowed. Plan the whole stow before the first lift.',
+    fuel: 14, deadline: 11, reinforced: [1, 3, 5], weightLimit: 5,
+    hint: 'The full manifest: two heavy boxes, a fragile slate, a five-high stack, fuel for one mistake and the tide after move 11. Plan the whole stow before the first lift.',
   },
 ];
 
@@ -191,6 +200,15 @@ export function matchedBays(level, state) {
 
 export function isWin(level, state) {
   return matchedBays(level, state) === level.bays;
+}
+
+// Fuel for one lift-and-drop: 1 base, +1 for a heavy box, +1 for a
+// long swing across 4+ bays. Parking near vs far is a fuel choice.
+export function fuelCost(level, state, from, to) {
+  const src = state.stacks[from];
+  const box = src[src.length - 1];
+  if (!box) return 0;
+  return 1 + (box.kind === 'heavy' ? 1 : 0) + (Math.abs(to - from) >= 4 ? 1 : 0);
 }
 
 export function stackWeight(state, bay) {
@@ -248,8 +266,12 @@ export function validateDrop(level, state, from, to) {
     return denial('overweight',
       `Bay ${to + 1} would carry ${stackWeight(state, to) + box.weight} over its ${level.weightLimit} weight limit.`);
   }
-  if (state.fuelLeft != null && state.fuelLeft <= 0) {
-    return denial('fuel-dry', 'The crane is out of fuel — no more lifts.');
+  if (state.fuelLeft != null) {
+    const cost = fuelCost(level, state, from, to);
+    if (cost > state.fuelLeft) {
+      return denial('fuel-dry',
+        `Not enough fuel for that swing — it burns ${cost}, the crane has ${state.fuelLeft}. Shorter hops and lighter boxes burn less.`);
+    }
   }
   return { ok: true };
 }
@@ -270,7 +292,7 @@ export function applyMove(level, state, from, to) {
   const box = next.stacks[from].pop();
   next.stacks[to].push(box);
   next.moves += 1;
-  if (next.fuelLeft != null) next.fuelLeft -= 1;
+  if (next.fuelLeft != null) next.fuelLeft -= fuelCost(level, state, from, to);
   next.matched = matchedBays(level, next);
 
   if (isWin(level, next)) {
@@ -299,9 +321,13 @@ export function allMoves(level) {
 }
 
 function stateKey(state) {
-  return state.stacks
+  // Fuel left is part of the state when bound: the same stacks
+  // reached with more fuel in the tank are strictly better, and a
+  // cheaper-fuel route may use more moves — both must survive.
+  const stacks = state.stacks
     .map((bay) => bay.map((c) => `${c.colour}:${c.kind}`).join(','))
     .join('|');
+  return state.fuelLeft == null ? stacks : `${stacks}#${state.fuelLeft}`;
 }
 
 // Exact A* solver: certifies par and returns one optimal route.
@@ -311,10 +337,11 @@ function stateKey(state) {
 export function solveLevel(level, fromState = null) {
   const start = fromState ? cloneState(fromState) : createGame(level);
   if (isWin(level, start)) return { par: 0, moves: [] };
+  // Fuel is a cost, not a move count (heavy/long swings burn
+  // extra), so it prunes by remaining fuel, not by depth.
   const limit = Math.min(
     level.budget,
     level.deadline == null ? Infinity : level.deadline,
-    level.fuel == null ? Infinity : level.fuel,
   );
   // Exact A*: heuristic = unsettled boxes (not part of a correct
   // bottom-up prefix). Every unsettled box must be lifted at least
@@ -370,6 +397,10 @@ export function solveLevel(level, fromState = null) {
     const node = heapPop();
     if (node.g > bestG.get(node.key)) continue;
     if (node.g >= limit) continue;
+    // Every remaining move burns at least 1 fuel and at least
+    // heuristic() moves remain — prune dry branches early.
+    if (node.state.fuelLeft != null
+        && node.state.fuelLeft < heuristic(node.state)) continue;
     for (const move of allMoves(level)) {
       const result = applyMove(level, node.state, move.from, move.to);
       if (!result.ok) continue;
@@ -399,9 +430,12 @@ export function scoreFor(level, state) {
   }
   const spare = Math.max(0, level.budget - state.moves);
   const atPar = state.moves <= level.par ? 250 : 0;
+  // Diesel left in the tank is worth points too (M4): a fuel-lean
+  // route outscores a wasteful one at the same move count.
+  const fuelBonus = state.fuelLeft == null ? 0 : state.fuelLeft * 25;
   // Base scales with par so a Manifest Day clear outscores First
   // Lift (M3: flat 1550 at par on every yard read as no reward).
-  return 600 + level.par * 100 + spare * 150 + atPar;
+  return 600 + level.par * 100 + spare * 150 + atPar + fuelBonus;
 }
 
 export function rankFor(level, state) {

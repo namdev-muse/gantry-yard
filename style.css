@@ -1,4 +1,4 @@
-/* The Gantry Yard v0.3.0 — harbour manifest / stencil / riveted
+/* The Gantry Yard v0.4.0 — harbour manifest / stencil / riveted
    plate UI kit, custom-authored for this game. Palette: dawn sky,
    weathered teal, rust, cream paper, slate ink, mustard stencil. */
 :root {
@@ -81,7 +81,7 @@ body { font-family: var(--font-body); color: var(--ink); }
   font-size: 10.5px; letter-spacing: .08em; color: var(--slate); text-transform: none; }
 .manifest-row { display: flex; align-items: center; gap: 7px; padding: 5px 2px;
   border-bottom: 1px dotted #b8a67e; font-family: var(--font-stencil); font-size: 12.5px; }
-.manifest-row .bay-no { font-weight: 700; color: var(--rust-dark); width: 38px; flex: none; }
+.manifest-row .bay-no { font-weight: 700; color: var(--rust-dark); width: 50px; flex: none; white-space: nowrap; }
 .manifest-row .boxes { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; }
 .manifest-row .empty-note { color: #8a7c5c; font-style: italic; font-family: var(--font-body); }
 .box-chip { display: inline-flex; align-items: center; justify-content: center;
@@ -241,7 +241,6 @@ body.high-contrast .hint, body.high-contrast .menu-blurb { color: #10181e; }
   .panel { padding: 22px 18px; }
   #hud-score { display: none; }
 }
-</style>
 
 /* ---- M3 feel: HUD pulse, stamp flash, card entrances ---- */
 @keyframes hudPulse { 0% { transform: scale(1); } 35% { transform: scale(1.22); }
@@ -295,3 +294,15 @@ body.high-contrast .hint, body.high-contrast .menu-blurb { color: #10181e; }
 @media (max-width: 900px), (orientation: portrait) {
   .menu-cols { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- M4 depth systems: live gauges, reinforced rows, pop pill ---- */
+.chip-live { background: linear-gradient(180deg, #fdf6e3, #efe3c6);
+  border: 1.5px solid var(--teal-dark); color: var(--teal-dark); }
+.chip-low { border-color: var(--stamp); color: var(--stamp);
+  animation: lowPulse 1s ease-in-out infinite; }
+.manifest-row.reinforced .bay-no { color: var(--teal-dark);
+  text-decoration: underline 2px var(--mustard); text-underline-offset: 3px; }
+.pop { background: rgba(34,48,58,.82); border: 2px solid var(--mustard);
+  border-radius: 3px; padding: 3px 14px; color: #fff3d6;
+  text-shadow: 0 2px 0 var(--rust-dark); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .chip-low { animation: none; } }

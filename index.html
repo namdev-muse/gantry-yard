@@ -6,7 +6,7 @@
 <title>The Gantry Yard — a container-yard stacking puzzle</title>
 <meta name="description" content="The Gantry Yard: a 3D container-yard stacking puzzle. Work the gantry crane at dawn, lift and restack weathered boxes bay by bay, and stow every stack exactly as the harbour manifest reads.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="style.css?v=0.3.0">
+<link rel="stylesheet" href="style.css?v=0.4.0">
 <script type="importmap">
 {
   "imports": {
@@ -95,9 +95,9 @@
       <li>Win by stowing <strong>every bay</strong> within the move budget. Match par for rank S.</li>
       <li>Work that cannot be done — lifting an empty bay, dropping on a full stack — is refused by name and costs no move.</li>
       <li>Buried boxes must wait: park the blockers somewhere, in the right order, or pay moves to undo the mess.</li>
-      <li><strong>Crane fuel</strong> (later yards): every lift burns fuel. Wasteful restacking runs the crane dry.</li>
-      <li><strong>Heavy and fragile boxes</strong> (later yards): heavy boxes only land on reinforced bays and count triple against a bay's weight limit; nothing may sit on a fragile box.</li>
-      <li><strong>The tide</strong> (later yards): the ship sails at a named move, budget or no budget. Watch the water rise as it nears.</li>
+      <li><strong>Crane fuel</strong> (yard 4+): every lift burns 1 fuel, a heavy lift +1, a long swing of 4+ bays +1. Park blockers near, not far — wasteful restacking runs the crane dry, and diesel to spare scores.</li>
+      <li><strong>Fragile boxes</strong> (yard 6+) carry nothing on top. <strong>Heavy boxes</strong> (yard 7+) only land on reinforced bays (marked R, steel corner posts) and count triple against a bay's weight limit.</li>
+      <li><strong>The tide</strong> (yard 9+): the ship sails after a named move, budget or no budget. Watch the harbour water rise as it nears — the big anchor number counts to whichever limit binds first.</li>
     </ul>
     <button id="btn-how-back" class="btn btn-primary" type="button">Back to the quay</button>
   </div>
@@ -151,6 +151,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 </body>
 </html>

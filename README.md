@@ -28,34 +28,50 @@ before your moves run out and the ship sails without you.
   mid-swing are buffered and run in order — a fast second tap is
   never eaten by the crane animation.
 
-Later yards bind the sealed systems on the manifest: **crane fuel**
-(every lift burns), **heavy boxes** (reinforced bays only, triple
-weight) and **fragile boxes** (nothing on top), and **the tide**
-(the ship sails at a named move, budget or no budget). The rules are
-already modelled and unit-tested in the sim; they unlock as the
-sprint's milestones land.
+The sealed pages on the manifest unseal one at a time, each taught
+on the yard that introduces it:
 
-## Yards (v0.3.0)
+- **Crane fuel** (yard 4+): every lift burns 1, a heavy lift +1, a
+  long swing of 4+ bays +1. Where you park a blocker is a fuel
+  decision, and diesel left in the tank scores points.
+- **Fragile boxes** (yard 6+): nothing may sit on top — they must
+  finish on top of their stack.
+- **Heavy boxes** (yard 7+): only land on reinforced bays (marked
+  R, steel corner posts on the quay), weigh triple against the
+  bay's weight limit, and burn extra fuel.
+- **The tide** (yard 9+): the ship sails after a named move, budget
+  or no budget. The harbour water rises as it nears, and the big
+  anchor number counts to whichever limit binds first.
+
+The systems collide: a route that saves fuel with extra short hops
+can miss the tide, weight limits restrict where blockers may park,
+and fuel prices every exploratory lift. Cutting 2 fuel makes yards
+11–12 unsolvable — the tank genuinely binds.
+
+## Yards (v0.4.0)
 
 | Yard | Name | Teaches | Par | Budget |
 | --- | --- | --- | --- | --- |
 | 1 | First Lift | lift, swing, drop to the manifest | 4 | 6 |
 | 2 | Buried Under | parking blockers to reach buried boxes | 5 | 7 |
 | 3 | Tight Tide | one spare move, park exactly once | 5 | 6 |
-| 4 | Cross Traffic | crossed stacks, build singles before pairs | 6 | 8 |
-| 5 | Two Deep | five bays, wanted boxes two deep | 7 | 9 |
-| 6 | The Decoy Row | leave the stowed bay standing | 6 | 7 |
-| 7 | Heavy Weather | a heavy box already stowed — work around it | 7 | 9 |
-| 8 | Full Quay | six pairs, one bay must end empty | 8 | 10 |
-| 9 | Rotation | five singles and one tall stack | 7 | 8 |
-| 10 | Buried Twice | peel a four-high stack in manifest order | 8 | 10 |
-| 11 | The High Stack | twelve boxes, free the limit stack first | 9 | 11 |
-| 12 | Manifest Day | two heavy boxes, five-high stack, full plan | 10 | 12 |
+| 4 | Cross Traffic | crane fuel unseals — park near, not far | 6 | 8 |
+| 5 | Two Deep | five bays, fuel for barely more than par | 7 | 9 |
+| 6 | The Decoy Row | fragile box unseals, leave the stowed bay | 6 | 7 |
+| 7 | Heavy Weather | heavy boxes + reinforced bays unseal | 7 | 9 |
+| 8 | Full Quay | fuel + fragile + heavy collide | 8 | 10 |
+| 9 | Rotation | the tide unseals — ship sails after move 8 | 7 | 8 |
+| 10 | Buried Twice | tide a move before the budget ends | 8 | 10 |
+| 11 | The High Stack | all systems, fuel for one mistake | 9 | 11 |
+| 12 | Manifest Day | everything binds — plan the whole stow | 10 | 12 |
 
 Pars sawtooth upward (4, 5, 5, 6, 7, 6, 7, 8, 7, 8, 9, 10) and are
-certified by an exact A* solver over crane moves; bot tests prove
-random, always-same-pair, greedy one-lookahead and no-input play
-fail every yard (random wins 0/500 seeded trials per yard).
+certified by an exact A* solver over crane moves — re-certified
+under the bound depth systems, since the solver searches through
+the same denial rules the player faces. Bot tests prove random,
+always-same-pair, greedy one-lookahead, never-park (from yard 2)
+and no-input play fail every yard (random wins 0/500 seeded trials
+per yard).
 
 ## Tech
 

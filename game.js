@@ -1,11 +1,11 @@
-// The Gantry Yard v0.3.0 — 3D container-yard stacking puzzle.
+// The Gantry Yard v0.4.0 — 3D container-yard stacking puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. Sim in
 // physics.js (pure/deterministic); this file owns scene, crane
 // animation, manifest UI, audio and input. Discrete taps only.
 import * as THREE from 'three';
 import {
   VERSION, COLOURS, LEVELS, createGame, applyMove, validatePick,
-  validateDrop, bayMatches, scoreFor, rankFor, capacityOf,
+  validateDrop, bayMatches, scoreFor, rankFor, capacityOf, fuelCost,
 } from './physics.js';
 
 const $ = (id) => document.getElementById(id);
@@ -267,7 +267,8 @@ function plateTexture(text) {
   return canvasTexture(128, 128, (g, w, h) => {
     g.fillStyle = '#33424e'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#d9a441'; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14);
-    g.fillStyle = '#f3ead6'; g.font = '800 72px "Arial Narrow", Arial, sans-serif';
+    g.fillStyle = '#f3ead6';
+    g.font = `800 ${text.length > 1 ? 52 : 72}px "Arial Narrow", Arial, sans-serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, w / 2, h / 2 + 4);
     g.fillStyle = 'rgba(243,234,214,0.65)';
@@ -707,9 +708,12 @@ function buildYard(lv, st) {
   st.stacks.forEach((bay, b) => {
     const x = bayX(lv, b);
     // Painted bay pad + corner marks + number plate.
+    const reinforced = level.reinforced.includes(b);
     const pad = new THREE.Mesh(
       new THREE.PlaneGeometry(BOX_W + 0.5, BOX_D + 0.9),
-      new THREE.MeshStandardMaterial({ color: 0x6d6a61, roughness: 0.95 }));
+      new THREE.MeshStandardMaterial({
+        color: reinforced ? 0x46545e : 0x6d6a61, roughness: reinforced ? 0.55 : 0.95,
+        metalness: reinforced ? 0.45 : 0 }));
     pad.rotation.x = -Math.PI / 2; pad.position.set(x, 0.015, 0);
     pad.receiveShadow = true;
     yardGroup.add(pad);
@@ -718,9 +722,19 @@ function buildYard(lv, st) {
       new THREE.LineBasicMaterial({ color: 0xd9a441 }));
     outline.rotation.x = -Math.PI / 2; outline.position.set(x, 0.03, 0);
     yardGroup.add(outline);
+    if (reinforced) {
+      // Steel corner posts: a reinforced bay reads from across
+      // the quay, not just on the manifest (M4).
+      for (const dx of [-BOX_W / 2 - 0.12, BOX_W / 2 + 0.12]) {
+        for (const dz of [-BOX_D / 2 - 0.32, BOX_D / 2 + 0.32]) {
+          yardGroup.add(box(0.2, 1.5, 0.2, MAT.cranePaint, x + dx, 0.75, dz));
+        }
+      }
+    }
     const plate = new THREE.Mesh(
       new THREE.BoxGeometry(0.85, 0.85, 0.12),
-      new THREE.MeshStandardMaterial({ map: plateTexture(String(b + 1)), roughness: 0.6 }));
+      new THREE.MeshStandardMaterial({
+        map: plateTexture(reinforced ? `${b + 1}R` : String(b + 1)), roughness: 0.6 }));
     plate.position.set(x, 0.45, 2.35);
     plate.rotation.x = -0.18;
     plate.castShadow = true;
@@ -789,12 +803,14 @@ function showScreen(name) {
   syncFocusRing();
 }
 let toastTimer = null;
-function toast(message) {
+function toast(message, sticky = false) {
   $('toast-text').textContent = message;
   $('toast').classList.add('show');
   $('sr-status').textContent = message;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+  // Sticky while the crane holds a box (M3 caveat: the holding
+  // prompt used to fade before the player chose a bay).
+  if (!sticky) toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
 }
 function hideToast() { clearTimeout(toastTimer); $('toast').classList.remove('show'); }
 let introTimer = null;
@@ -818,12 +834,19 @@ function flash() {
 }
 let justStowed = new Set();
 function updateHUD() {
-  const left = Math.max(0, level.budget - state.moves);
+  // The big number counts to whichever limit binds first — the
+  // tide can sail a move before the budget ends (M4).
+  const limit = Math.min(level.budget, level.deadline ?? Infinity);
+  const left = Math.max(0, limit - state.moves);
   $('hud-yard').textContent = `Yard ${level.id} — ${level.name}`;
   const movesLeft = $('hud-moves-left');
   movesLeft.textContent = `⚓ ${left}`;
+  movesLeft.title = level.deadline != null && level.deadline <= level.budget
+    ? 'Moves left before the ship sails' : 'Moves left before the budget runs out';
   movesLeft.classList.toggle('low', left <= 2 && state.status === 'playing');
-  $('hud-moves').textContent = `Move ${state.moves} / ${level.budget} · par ${level.par}`;
+  $('hud-moves').textContent = `Move ${state.moves} / ${level.budget} · par ${level.par}` +
+    (state.fuelLeft != null ? ` · fuel ${state.fuelLeft}` : '') +
+    (level.deadline != null ? ` · tide ${level.deadline}` : '');
   $('hud-matched').textContent = `Stowed ${state.matched}/${level.bays}`;
   $('hud-score').textContent = `${scoreFor(level, state)} pts`;
   $('hud-bar').style.width = `${clamp(state.moves / level.budget * 100, 0, 100)}%`;
@@ -834,17 +857,51 @@ function updateHUD() {
   level.target.forEach((target, b) => {
     const row = document.createElement('div');
     row.className = 'manifest-row' + (bayMatches(level, state, b) ? ' stowed' : '')
-      + (justStowed.has(b) ? ' just-stowed' : '');
+      + (justStowed.has(b) ? ' just-stowed' : '')
+      + (level.reinforced.includes(b) ? ' reinforced' : '');
     const chips = target.length
       ? target.map((colour) =>
           `<span class="box-chip ${colour}" style="background-color:${COLOURS[colour].css}">${COLOURS[colour].code}</span>`).join('')
       : '<span class="empty-note">leave empty</span>';
-    row.innerHTML = `<span class="bay-no">BAY ${b + 1}</span><span class="boxes">${chips}</span>` +
+    row.innerHTML = `<span class="bay-no">BAY ${b + 1}${level.reinforced.includes(b) ? ' R' : ''}</span><span class="boxes">${chips}</span>` +
       '<span class="stowed-stamp">STOWED</span>';
     rows.appendChild(row);
   });
   $('hint').textContent = level.hint;
+  updateChips();
   justStowed = new Set();
+}
+// Sealed "?" chips unseal into live gauges as systems bind (M4).
+function updateChips() {
+  const fuelChip = $('chip-fuel');
+  if (state.fuelLeft != null) {
+    fuelChip.textContent = `Fuel ${state.fuelLeft}`;
+    fuelChip.className = 'chip chip-live' + (state.fuelLeft <= 2 ? ' chip-low' : '');
+  } else {
+    fuelChip.textContent = '? Crane fuel';
+    fuelChip.className = 'chip chip-locked';
+  }
+  const heavyChip = $('chip-heavy');
+  const hasFragile = state.stacks.flat().some((c) => c.kind === 'fragile');
+  if (level.reinforced.length) {
+    heavyChip.textContent = `Heavy→${level.reinforced.map((b) => b + 1).join('·')}`;
+    heavyChip.className = 'chip chip-live';
+  } else if (hasFragile) {
+    heavyChip.textContent = 'Fragile top';
+    heavyChip.className = 'chip chip-live';
+  } else {
+    heavyChip.textContent = '? Heavy boxes';
+    heavyChip.className = 'chip chip-locked';
+  }
+  const tideChip = $('chip-tide');
+  if (level.deadline != null) {
+    const toSail = Math.max(0, level.deadline - state.moves);
+    tideChip.textContent = `Tide in ${toSail}`;
+    tideChip.className = 'chip chip-live' + (toSail <= 2 ? ' chip-low' : '');
+  } else {
+    tideChip.textContent = '? The tide';
+    tideChip.className = 'chip chip-locked';
+  }
 }
 function pulseHud() {
   for (const id of ['hud-moves-left', 'hud-score']) {
@@ -865,7 +922,9 @@ function updateMenu() {
       (best ? `<span class="yc-rank">${best.rank}</span>` : '') +
       `<span class="yc-name">${lv.name}</span>` +
       `<span class="yc-meta">${lv.id > progress.unlocked ? 'locked' :
-        `par ${lv.par} · budget ${lv.budget}`}</span>` +
+        `par ${lv.par} · budget ${lv.budget}` +
+        (lv.fuel != null ? ` · fuel ${lv.fuel}` : '') +
+        (lv.deadline != null ? ` · tide ${lv.deadline}` : '')}</span>` +
       (best ? `<span class="yc-best">best ${best.moves} moves · ${best.score} pts</span>` : '');
     card.addEventListener('click', () => { ensureAudio(); sfx.tick(); startLevel(lv.id); });
     cards.appendChild(card);
@@ -894,7 +953,9 @@ function startLevel(id) {
   updateHUD();
   showScreen(null);
   intro(`Yard ${level.id} — ${level.name}`);
-  $('system-line').textContent = '';
+  // Teach at first contact: the yard that unseals a system says
+  // so on the manifest itself, once, in one line.
+  $('system-line').textContent = level.teach || '';
 }
 function deny(result) {
   sfx.denial();
@@ -973,7 +1034,10 @@ async function doTapBay(bay) {
     syncFocusRing();
     const kindNote = spec.kind === 'heavy' ? 'heavy '
       : spec.kind === 'fragile' ? 'fragile ' : '';
-    toast(`Crane holding the ${kindNote}${COLOURS[spec.colour].name.toLowerCase()} box from bay ${bay + 1} — tap a bay to drop it.`);
+    toast(`Crane holding the ${kindNote}${COLOURS[spec.colour].name.toLowerCase()} box from bay ${bay + 1} — tap a bay to drop it.` +
+      (state.fuelLeft != null
+        ? ` Fuel ${state.fuelLeft}: long swings (4+ bays)${spec.kind === 'heavy' ? ' and this heavy lift' : ''} burn extra.`
+        : ''), true);
     await animateCraneTo(bay, BEAM_Y - 1.3, heavy ? 0.62 : 0.5);
     return true;
   }
@@ -994,6 +1058,7 @@ async function doTapBay(bay) {
   }
   const check = validateDrop(level, state, from, bay);
   if (!check.ok) { deny(check); return false; }
+  const swingCost = state.fuelLeft != null ? fuelCost(level, state, from, bay) : 0;
   const destIndex = state.stacks[bay].length;
   const swingDur = clamp(0.34 + Math.abs(bay - from) * 0.09, 0.4, 0.78);
   sfx.swing(heavy); if (heavy) sfx.creak();
@@ -1023,6 +1088,8 @@ async function doTapBay(bay) {
   const stowedNow = [...justStowed]; // updateHUD consumes justStowed
   updateHUD();
   pulseHud();
+  if (swingCost > 1) pop(`-${swingCost} FUEL`, 0.5, 0.52);
+  hideToast();
   if (stowedNow.length && state.status === 'playing') {
     sfx.stamp();
     const names = stowedNow.map((b) => `BAY ${b + 1}`).join(' & ');
@@ -1054,7 +1121,8 @@ function onWin() {
   $('complete-line').textContent =
     `Yard ${level.id} signed off in ${state.moves} moves (par ${level.par}, budget ${level.budget}).` +
     (level.id === LEVELS.length ? ' Every bay reads exactly as manifested — the ship can sail.' : '');
-  $('complete-score').textContent = `${score} pts · best ${progress.best[level.id].moves} moves`;
+  $('complete-score').textContent = `${score} pts · best ${progress.best[level.id].moves} moves` +
+    (state.fuelLeft != null ? ` · ${state.fuelLeft} fuel to spare` : '');
   $('btn-next').style.display = level.id === LEVELS.length ? 'none' : '';
   setTimeout(() => { updateMenu(); showScreen('complete'); }, 950);
 }
@@ -1153,12 +1221,20 @@ bindButton('btn-menu-complete', () => { updateMenu(); showScreen('menu'); });
 bindButton('btn-retry', restart);
 bindButton('btn-menu-gameover', () => { updateMenu(); showScreen('menu'); });
 const CHIP_LINES = {
-  'chip-fuel': '? Crane fuel — sealed page. Later yards: every lift burns fuel, and wasteful restacking runs the crane dry.',
-  'chip-heavy': '? Heavy boxes — sealed page. Later yards: heavy boxes land only on reinforced bays, and nothing sits on a fragile box.',
-  'chip-tide': '? The tide — sealed page. Later yards: the ship sails at a named move, budget or no budget.',
+  'chip-fuel': () => state.fuelLeft != null
+    ? `Crane fuel ${state.fuelLeft} left: every lift burns 1, a heavy lift +1, a long swing of 4+ bays +1. Diesel to spare scores points.`
+    : '? Crane fuel — sealed page. From yard 4 every lift burns fuel, and wasteful restacking runs the crane dry.',
+  'chip-heavy': () => level.reinforced.length
+    ? `Heavy boxes land only on reinforced bays (${level.reinforced.map((b) => b + 1).join(', ')}, marked R), weigh triple against the ${level.weightLimit} bay limit, and nothing sits on a fragile box.`
+    : state.stacks.flat().some((c) => c.kind === 'fragile')
+      ? 'Fragile boxes carry nothing on top — they must finish on top of their stack. Heavy boxes and reinforced bays arrive at yard 7.'
+      : '? Heavy boxes — sealed page. Later yards: heavy boxes land only on reinforced bays, and nothing sits on a fragile box.',
+  'chip-tide': () => level.deadline != null
+    ? `The ship sails after move ${level.deadline} — ${Math.max(0, level.deadline - state.moves)} moves left. The harbour water rises as it nears.`
+    : '? The tide — sealed page. From yard 9 the ship sails at a named move, budget or no budget.',
 };
 for (const [id, line] of Object.entries(CHIP_LINES)) {
-  $(id).addEventListener('click', () => { ensureAudio(); sfx.tick(); $('system-line').textContent = line; });
+  $(id).addEventListener('click', () => { ensureAudio(); sfx.tick(); $('system-line').textContent = line(); });
 }
 // Settings controls.
 {
@@ -1205,6 +1281,11 @@ function animate(now) {
     spreader.position.x = trolley.position.x;
     spreader.position.y = BEAM_Y - 1.3 + Math.sin(elapsed * 0.5) * 0.14;
   }
+  // The tide is world-visible: harbour water climbs the quay wall
+  // as the sailing move nears (M4), easing back on unbound yards.
+  const tideK = level.deadline != null && screen !== 'menu'
+    ? clamp(state.moves / level.deadline, 0, 1) : 0;
+  water.position.y += ((-0.85 + tideK * 0.72) - water.position.y) * Math.min(1, dt * 2.5);
   waterTex.offset.x = (elapsed * 0.008) % 1;
   waterTex.offset.y = Math.sin(elapsed * 0.11) * 0.02;
   for (const gull of gulls) {
@@ -1277,6 +1358,9 @@ window.__gantry = {
     status: state.status,
     failReason: state.failReason,
     holding,
+    fuelLeft: state.fuelLeft,
+    deadline: level.deadline,
+    reinforced: [...level.reinforced],
     busy,
     queued: tapQueue.length,
     focusBay,
