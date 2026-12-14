@@ -1,4 +1,4 @@
-// The Gantry Yard v0.2.0 — smoke tests for the pure sim.
+// The Gantry Yard v0.3.0 — smoke tests for the pure sim.
 // Run: node --max-old-space-size=4096 tests/smoke.js
 import fs from 'node:fs';
 import {
@@ -12,7 +12,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.2.0', VERSION === '0.2.0', VERSION);
+check('version is 0.3.0', VERSION === '0.3.0', VERSION);
 check('twelve yards (M2)', LEVELS.length === 12);
 check('par curve sawtooths upward (4,5,5,6,7,6,7,8,7,8,9,10)',
   JSON.stringify(LEVELS.map((l) => l.par)) === '[4,5,5,6,7,6,7,8,7,8,9,10]',
@@ -71,8 +71,13 @@ for (const level of LEVELS) {
   for (const m of sol.moves) s = applyMove(level, s, m.from, m.to).state;
   check('solver route wins at par', s.status === 'won' && s.moves === level.par);
   check('rank S at par', rankFor(level, s) === 'S');
-  check('score rewards par + spare moves', scoreFor(level, s) === 1000 + 2 * 150 + 250,
+  check('score rewards par + spare moves', scoreFor(level, s) === 600 + 4 * 100 + 2 * 150 + 250,
     scoreFor(level, s));
+  const big = LEVELS[11];
+  let bs = createGame(big);
+  for (const m of solveLevel(big).moves) bs = applyMove(big, bs, m.from, m.to).state;
+  check('score scales with par (yard 12 at par outscores yard 1)',
+    scoreFor(big, bs) > scoreFor(level, s), `${scoreFor(big, bs)} vs ${scoreFor(level, s)}`);
   const after = applyMove(level, s, 0, 1);
   check('acting after the round ends is denied', !after.ok && after.reason === 'round-over');
   // Waste the budget: shuttle a box back and forth.
@@ -165,11 +170,11 @@ function synthetic(overrides) {
 
 // Version consistency across shipped files.
 for (const [file, needle] of [
-  ['package.json', '"version": "0.2.0"'],
-  ['index.html', 'style.css?v=0.2.0'],
-  ['index.html', 'game.js?v=0.2.0'],
-  ['game.js', 'v0.2.0'],
-  ['style.css', 'v0.2.0'],
+  ['package.json', '"version": "0.3.0"'],
+  ['index.html', 'style.css?v=0.3.0'],
+  ['index.html', 'game.js?v=0.3.0'],
+  ['game.js', 'v0.3.0'],
+  ['style.css', 'v0.3.0'],
 ]) {
   const text = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   check(`${file} carries ${needle}`, text.includes(needle));

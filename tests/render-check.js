@@ -1,4 +1,4 @@
-// The Gantry Yard v0.2.0 — headless render + interaction check.
+// The Gantry Yard v0.3.0 — headless render + interaction check.
 // Drives the real game through its public hooks, keys and buttons:
 // menu, a full solver-route win on yard 1, named denials, pause,
 // settings/accessibility toggles, restart and a budget game-over.
@@ -24,7 +24,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await info(page);
-  check('menu renders over the live yard', inf.screen === 'menu' && inf.version === '0.2.0');
+  check('menu renders over the live yard', inf.screen === 'menu' && inf.version === '0.3.0');
   check('menu shows 12 yard cards', await page.locator('.yard-card').count() === 12);
   check('yard 2 locked before any clear',
     await page.locator('.yard-card').nth(1).isDisabled());
@@ -79,12 +79,27 @@ try {
   await waitIdle(page);
   check('Enter on empty bay denied', (await info(page)).holding === null);
 
+  // Record every score pop (they expire faster than slow headless
+  // frames finish a crane beat, so observe, don't sample).
+  await page.evaluate(() => {
+    window.__pops = [];
+    new MutationObserver((muts) => {
+      for (const m of muts) for (const n of m.addedNodes) window.__pops.push(n.textContent);
+    }).observe(document.getElementById('pops'), { childList: true });
+  });
   // Solver route for yard 1 at par: 1->5, 2->5, 3->6, 4->6 (1-based).
   for (const [from, to] of [[0, 4], [1, 4], [2, 5], [3, 5]]) {
     await tap(page, from);
     inf = await info(page);
     check(`crane holding from bay ${from + 1}`, inf.holding === from);
     await tap(page, to);
+    if (from === 0) {
+      // Lifting rust off bay 1 stows bay 1 itself — the flash must
+      // name bay 1, not the drop bay (M2 blemish, fixed M3).
+      const pops = await page.evaluate(() => window.__pops);
+      check('STOWED flash names the source bay it completed',
+        pops.some((x) => x.includes('BAY 1 STOWED')), pops.join(' | '));
+    }
   }
   inf = await info(page);
   check('yard 1 won at par 4', inf.status === 'won' && inf.moves === 4
@@ -116,6 +131,24 @@ try {
   await page.waitForTimeout(500);
   inf = await info(page);
   check('R restows the yard fresh', inf.moves === 0 && inf.status === 'playing');
+
+  // Input buffering (M3): both taps fired mid-swing, none eaten.
+  await page.evaluate(() => { window.__gantry.tapBay(0); window.__gantry.tapBay(4); });
+  await waitIdle(page);
+  inf = await info(page);
+  check('buffered taps run in order (lift+drop = 1 move)',
+    inf.moves === 1 && inf.holding === null && inf.queued === 0, JSON.stringify(inf));
+  await page.keyboard.press('r');
+  await page.waitForTimeout(500);
+
+  // Heavy holding prompt names the kind (yard 8 heavy rust, bay 3).
+  await page.evaluate(() => window.__gantry.startLevel(8));
+  await page.waitForTimeout(500);
+  await tap(page, 2); await tap(page, 5); // rust off the heavy box
+  await tap(page, 2); // lift the heavy rust
+  check('holding prompt names heavy boxes',
+    (await page.locator('#toast-text').textContent()).includes('heavy rust'));
+  await tap(page, 2); // set it back down
 
   // Budget game-over: shuttle one box until the budget is spent.
   await page.evaluate(() => window.__gantry.startLevel(3));

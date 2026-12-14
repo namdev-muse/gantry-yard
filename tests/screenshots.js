@@ -1,4 +1,4 @@
-// The Gantry Yard v0.2.0 — capture the README / scorecard set:
+// The Gantry Yard v0.3.0 — capture the README / scorecard set:
 // menu + active play at desktop, ultrawide and portrait, a crane
 // mid-lift motion sequence, complete and game-over states.
 // Run: node tests/screenshots.js
