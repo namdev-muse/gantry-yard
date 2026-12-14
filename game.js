@@ -1,4 +1,4 @@
-// The Gantry Yard v0.2.0 — 3D container-yard stacking puzzle.
+// The Gantry Yard v0.3.0 — 3D container-yard stacking puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. Sim in
 // physics.js (pure/deterministic); this file owns scene, crane
 // animation, manifest UI, audio and input. Discrete taps only.
@@ -21,11 +21,15 @@ const settings = Object.assign(
 const progress = Object.assign(
   { unlocked: 1, best: {} },
   JSON.parse(localStorage.getItem('gantry-yard-progress') || '{}'));
+// ?unlock=1 / ?level=N widen the in-memory unlock for playtests,
+// but only genuinely earned unlocks + bests are persisted (M3 fix:
+// clears under ?unlock=1 used to vanish from the save entirely).
+let earnedUnlocked = progress.unlocked;
 if (params.get('unlock') === '1') progress.unlocked = LEVELS.length;
 function saveSettings() { localStorage.setItem('gantry-yard-settings', JSON.stringify(settings)); }
 function saveProgress() {
-  if (params.get('unlock') === '1') return;
-  localStorage.setItem('gantry-yard-progress', JSON.stringify(progress));
+  localStorage.setItem('gantry-yard-progress',
+    JSON.stringify({ unlocked: earnedUnlocked, best: progress.best }));
 }
 function applySettings() {
   document.body.classList.toggle('large-text', settings.text);
@@ -73,24 +77,49 @@ function tone(freq, dur, type = 'sine', gain = 0.2, slideTo = null) {
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   osc.connect(g); g.connect(audio.master); osc.start(t); osc.stop(t + dur + 0.02);
 }
-function noiseBurst(dur, gain, filterFreq) {
+function noiseBurst(dur, gain, filterFreq, slideTo = null) {
   if (!audio.ctx || !settings.sfx || settings.muted) return;
   const ctx = audio.ctx; const t = ctx.currentTime;
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
   const src = ctx.createBufferSource(); src.buffer = buffer;
-  const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = filterFreq;
+  const filter = ctx.createBiquadFilter(); filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(filterFreq, ctx.currentTime);
+  if (slideTo) filter.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
   const g = ctx.createGain(); g.gain.value = gain;
   src.connect(filter); filter.connect(g); g.connect(audio.master); src.start(t);
 }
 const sfx = {
-  lift() { tone(72, 0.5, 'sawtooth', 0.05, 118); noiseBurst(0.18, 0.05, 900); },
-  clank() { noiseBurst(0.22, 0.32, 2100); tone(196, 0.35, 'square', 0.07, 147); tone(587, 0.18, 'triangle', 0.06, 440); },
+  // M3 feel: every crane beat has its own voice — winch hum pitched
+  // by load, spreader lock clack, swing whoosh, layered drop thud.
+  lift(heavy = false) {
+    tone(heavy ? 52 : 72, 0.55, 'sawtooth', 0.055, heavy ? 84 : 122);
+    tone(heavy ? 104 : 144, 0.4, 'triangle', 0.03, heavy ? 168 : 244);
+    noiseBurst(0.2, 0.045, 800, 1500);
+  },
+  lock() { noiseBurst(0.09, 0.2, 2600); tone(740, 0.12, 'square', 0.045, 520); },
+  swing(heavy = false) { noiseBurst(0.55, heavy ? 0.07 : 0.05, 420, 1150); },
+  creak() { tone(196, 0.3, 'sawtooth', 0.018, 164); },
+  clank(heavy = false) {
+    noiseBurst(0.24, heavy ? 0.42 : 0.32, heavy ? 1300 : 2100);
+    tone(heavy ? 82 : 110, 0.4, 'sine', heavy ? 0.3 : 0.2, 55); // thud
+    tone(196, 0.35, 'square', 0.07, 147);
+    tone(587, 0.18, 'triangle', 0.06, 440);
+    setTimeout(() => noiseBurst(0.1, 0.08, 3000), 70); // chain rattle
+  },
   denial() { tone(140, 0.22, 'square', 0.09, 98); noiseBurst(0.1, 0.08, 500); },
-  stamp() { noiseBurst(0.12, 0.25, 700); tone(330, 0.25, 'triangle', 0.12, 392); },
+  stamp() {
+    noiseBurst(0.14, 0.3, 650); tone(196, 0.3, 'sine', 0.16, 120);
+    tone(330, 0.25, 'triangle', 0.12, 392);
+  },
   tick() { tone(880, 0.05, 'sine', 0.04); },
-  horn() { tone(174, 0.9, 'sawtooth', 0.1); tone(261, 0.9, 'sawtooth', 0.07); setTimeout(() => tone(220, 0.7, 'sawtooth', 0.08), 320); },
+  queued() { tone(660, 0.06, 'sine', 0.035); setTimeout(() => tone(880, 0.06, 'sine', 0.035), 55); },
+  horn() {
+    tone(174, 0.9, 'sawtooth', 0.1); tone(261, 0.9, 'sawtooth', 0.07);
+    setTimeout(() => tone(220, 0.7, 'sawtooth', 0.08), 320);
+    setTimeout(() => { tone(659, 0.7, 'sine', 0.07); tone(988, 0.55, 'sine', 0.04); }, 520);
+  },
   bell() { tone(659, 0.8, 'sine', 0.12); tone(988, 0.6, 'sine', 0.06); },
 };
 
@@ -595,6 +624,30 @@ function puffDust(x, y, z, count = 34) {
     dustLife[idx] = 0.65 + Math.random() * 0.5;
   }
 }
+// Expanding dust ring where a box lands (M3 settle beat).
+const dustRings = [];
+function dustRing(x, y, z) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.9, 1.25, 36),
+    new THREE.MeshBasicMaterial({ color: 0xe6d3a3, transparent: true, opacity: 0.55,
+      side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(x, y + 0.06, z);
+  ring.userData.t = 0;
+  scene.add(ring);
+  dustRings.push(ring);
+}
+function updateDustRings(dt) {
+  for (let i = dustRings.length - 1; i >= 0; i--) {
+    const ring = dustRings[i];
+    ring.userData.t += dt;
+    const k = ring.userData.t / 0.55;
+    if (k >= 1) { scene.remove(ring); dustRings.splice(i, 1); continue; }
+    const s = 1 + k * 2.6;
+    ring.scale.set(s, s, 1);
+    ring.material.opacity = 0.55 * (1 - k);
+  }
+}
 function updateDust(dt) {
   for (let i = 0; i < DUST_N; i++) {
     if (dustLife[i] <= 0) { dustPos[i * 3 + 1] = -50; continue; }
@@ -619,11 +672,16 @@ let state = createGame(level);
 let holding = null;      // bay index the crane is holding a box from
 let heldMesh = null;
 let busy = false;        // crane animation in flight
+const tapQueue = [];     // taps buffered during a swing (M3)
+let swing = 0;           // pendulum angle of the held box (rad)
+let swingVel = 0;
+let ringFlashUntil = 0;  // focus ring turns rust on a denial
 let focusBay = 0;
 let yardGroup = null;
 let containerMeshes = new Map();
 let bayPads = [];
 let focusRing = null;
+let holdingRing = null;  // mustard ring under the source bay while holding
 let elapsed = 0;
 const tweens = [];
 function tween(dur, update, done) {
@@ -689,6 +747,13 @@ function buildYard(lv, st) {
   focusRing.rotation.x = -Math.PI / 2;
   focusRing.position.y = 0.045;
   yardGroup.add(focusRing);
+  holdingRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.55, 1.72, 40),
+    new THREE.MeshBasicMaterial({ color: 0xd9a441, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+  holdingRing.rotation.x = -Math.PI / 2;
+  holdingRing.position.y = 0.05;
+  holdingRing.visible = false;
+  yardGroup.add(holdingRing);
   scene.add(yardGroup);
   syncFocusRing();
 }
@@ -696,6 +761,10 @@ function syncFocusRing() {
   if (!focusRing) return;
   focusRing.position.x = bayX(level, focusBay);
   focusRing.visible = screen === 'playing';
+  if (holdingRing) {
+    holdingRing.visible = screen === 'playing' && holding !== null;
+    if (holding !== null) holdingRing.position.x = bayX(level, holding);
+  }
 }
 function syncContainerPositions() {
   state.stacks.forEach((bay, b) => {
@@ -727,6 +796,7 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
 }
+function hideToast() { clearTimeout(toastTimer); $('toast').classList.remove('show'); }
 let introTimer = null;
 function intro(text) {
   $('intro-text').textContent = text;
@@ -739,13 +809,14 @@ function pop(text, xFrac = 0.5, yFrac = 0.42) {
   el.className = 'pop'; el.textContent = text;
   el.style.left = `${xFrac * 100}%`; el.style.top = `${yFrac * 100}%`;
   $('pops').appendChild(el);
-  setTimeout(() => el.remove(), 1150);
+  setTimeout(() => el.remove(), 1600);
 }
 function flash() {
   if (!settings.flash) return;
   const el = $('flash');
   el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
 }
+let justStowed = new Set();
 function updateHUD() {
   const left = Math.max(0, level.budget - state.moves);
   $('hud-yard').textContent = `Yard ${level.id} — ${level.name}`;
@@ -762,7 +833,8 @@ function updateHUD() {
   rows.innerHTML = '';
   level.target.forEach((target, b) => {
     const row = document.createElement('div');
-    row.className = 'manifest-row' + (bayMatches(level, state, b) ? ' stowed' : '');
+    row.className = 'manifest-row' + (bayMatches(level, state, b) ? ' stowed' : '')
+      + (justStowed.has(b) ? ' just-stowed' : '');
     const chips = target.length
       ? target.map((colour) =>
           `<span class="box-chip ${colour}" style="background-color:${COLOURS[colour].css}">${COLOURS[colour].code}</span>`).join('')
@@ -772,6 +844,13 @@ function updateHUD() {
     rows.appendChild(row);
   });
   $('hint').textContent = level.hint;
+  justStowed = new Set();
+}
+function pulseHud() {
+  for (const id of ['hud-moves-left', 'hud-score']) {
+    const el = $(id);
+    el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse');
+  }
 }
 function updateMenu() {
   const cards = $('yard-cards');
@@ -785,8 +864,9 @@ function updateMenu() {
     card.innerHTML = `<span class="yc-no">YARD ${lv.id}</span>` +
       (best ? `<span class="yc-rank">${best.rank}</span>` : '') +
       `<span class="yc-name">${lv.name}</span>` +
-      `<span class="yc-meta">${lv.id > progress.unlocked ? 'locked — stow the yard before' :
-        `par ${lv.par} · budget ${lv.budget}${best ? ` · best ${best.moves} moves` : ''}`}</span>`;
+      `<span class="yc-meta">${lv.id > progress.unlocked ? 'locked' :
+        `par ${lv.par} · budget ${lv.budget}`}</span>` +
+      (best ? `<span class="yc-best">best ${best.moves} moves · ${best.score} pts</span>` : '');
     card.addEventListener('click', () => { ensureAudio(); sfx.tick(); startLevel(lv.id); });
     cards.appendChild(card);
   });
@@ -804,7 +884,9 @@ function startLevel(id) {
   level = LEVELS.find((lv) => lv.id === id) || LEVELS[0];
   state = createGame(level);
   holding = null; heldMesh = null; busy = false; focusBay = 0;
+  tapQueue.length = 0; swing = 0; swingVel = 0;
   tweens.length = 0;
+  hideToast();
   trolley.position.x = bayX(level, 0);
   spreader.position.set(bayX(level, 0), BEAM_Y - 1.3, 0);
   buildYard(level, state);
@@ -817,94 +899,152 @@ function startLevel(id) {
 function deny(result) {
   sfx.denial();
   toast(result.message);
+  ringFlashUntil = elapsed + 0.45;
   if (settings.shake) trauma = Math.max(trauma, 0.12);
 }
 async function animateCraneTo(bay, spreaderY, dur = 0.55) {
   const fromX = trolley.position.x;
   const fromY = spreader.position.y;
   const toX = bayX(level, bay);
+  let prevX = fromX;
   await tween(dur, (k) => {
     const e = easeInOut(k);
     trolley.position.x = fromX + (toX - fromX) * e;
     spreader.position.x = trolley.position.x;
     spreader.position.y = fromY + (spreaderY - fromY) * e;
     if (heldMesh) {
-      heldMesh.position.x = spreader.position.x;
+      // Pendulum: the box lags the trolley's acceleration, then
+      // swings through and settles (integrated in the main loop).
+      const vel = (trolley.position.x - prevX) * 60;
+      swingVel += clamp(-vel * 0.0016, -0.02, 0.02);
+      heldMesh.position.x = spreader.position.x + Math.sin(swing) * 1.6;
       heldMesh.position.y = spreader.position.y - BOX_H - 0.32;
-      heldMesh.rotation.z = Math.sin(elapsed * 2.2) * 0.012;
+      heldMesh.rotation.z = swing;
     }
+    prevX = trolley.position.x;
   });
 }
+// Settle bounce: a landed box squashes a hair and rebounds.
+function settleBounce(mesh) {
+  if (!mesh) return;
+  tween(0.34, (k) => {
+    const s = 1 - Math.sin(k * Math.PI) * 0.045 * (1 - k);
+    mesh.scale.set(1 + (1 - s) * 0.6, s, 1 + (1 - s) * 0.6);
+  }, () => mesh.scale.set(1, 1, 1));
+}
+// Input buffering (M3): taps during a crane swing queue up (max 4)
+// and run in order — a fast player's second tap is never eaten.
 async function tapBay(bay) {
   ensureAudio();
-  if (screen !== 'playing' || busy) return false;
+  if (screen !== 'playing') return false;
+  focusBay = clamp(bay, 0, level.bays - 1);
+  syncFocusRing();
+  if (busy) {
+    if (tapQueue.length < 4) { tapQueue.push(bay); sfx.queued(); }
+    return true;
+  }
+  busy = true;
+  let result = await doTapBay(bay);
+  while (tapQueue.length && screen === 'playing' && state.status === 'playing') {
+    result = await doTapBay(tapQueue.shift());
+  }
+  tapQueue.length = 0;
+  busy = false;
+  if (state.status === 'won') onWin();
+  else if (state.status === 'failed') onFail();
+  return result;
+}
+async function doTapBay(bay) {
   focusBay = clamp(bay, 0, level.bays - 1);
   syncFocusRing();
   if (holding === null) {
     const check = validatePick(level, state, bay);
     if (!check.ok) { deny(check); return false; }
-    busy = true;
     const topIndex = state.stacks[bay].length - 1;
     const spec = state.stacks[bay][topIndex];
-    sfx.lift();
-    await animateCraneTo(bay, stackY(topIndex) + BOX_H + 0.32, 0.5);
+    const heavy = spec.kind === 'heavy';
+    sfx.lift(heavy);
+    await animateCraneTo(bay, stackY(topIndex) + BOX_H + 0.32, 0.42);
+    sfx.lock();
+    if (settings.shake) trauma = Math.max(trauma, heavy ? 0.14 : 0.08);
     holding = bay;
     heldMesh = containerMeshes.get(spec.id);
-    toast(`Crane holding the ${COLOURS[spec.colour].name.toLowerCase()} box from bay ${bay + 1} — tap a bay to drop it.`);
-    await animateCraneTo(bay, BEAM_Y - 1.3, 0.55);
-    busy = false;
+    swing = 0; swingVel = heavy ? 0.012 : 0.02;
+    syncFocusRing();
+    const kindNote = spec.kind === 'heavy' ? 'heavy '
+      : spec.kind === 'fragile' ? 'fragile ' : '';
+    toast(`Crane holding the ${kindNote}${COLOURS[spec.colour].name.toLowerCase()} box from bay ${bay + 1} — tap a bay to drop it.`);
+    await animateCraneTo(bay, BEAM_Y - 1.3, heavy ? 0.62 : 0.5);
     return true;
   }
   const from = holding;
+  const heldSpec = state.stacks[from][state.stacks[from].length - 1];
+  const heavy = heldSpec && heldSpec.kind === 'heavy';
   if (bay === from) {
     // Set it straight back down: named, free.
-    busy = true;
     const topIndex = state.stacks[from].length - 1;
-    await animateCraneTo(from, stackY(topIndex) + BOX_H + 0.32, 0.5);
-    if (heldMesh) { heldMesh.rotation.z = 0; }
-    holding = null; heldMesh = null;
-    syncContainerPositions();
-    sfx.clank();
+    await animateCraneTo(from, stackY(topIndex) + BOX_H + 0.32, 0.42);
+    if (heldMesh) { heldMesh.rotation.z = 0; settleBounce(heldMesh); }
+    holding = null; heldMesh = null; swing = 0; swingVel = 0;
+    syncContainerPositions(); syncFocusRing();
+    sfx.clank(heavy);
     toast('Same bay — set straight back down, no move spent.');
-    await animateCraneTo(from, BEAM_Y - 1.3, 0.45);
-    busy = false;
+    await animateCraneTo(from, BEAM_Y - 1.3, 0.38);
     return true;
   }
   const check = validateDrop(level, state, from, bay);
   if (!check.ok) { deny(check); return false; }
-  busy = true;
   const destIndex = state.stacks[bay].length;
-  await animateCraneTo(bay, BEAM_Y - 1.3, 0.6);
-  await animateCraneTo(bay, stackY(destIndex) + BOX_H + 0.32, 0.55);
-  const matchedBefore = state.matched;
+  const swingDur = clamp(0.34 + Math.abs(bay - from) * 0.09, 0.4, 0.78);
+  sfx.swing(heavy); if (heavy) sfx.creak();
+  await animateCraneTo(bay, BEAM_Y - 1.3, swingDur);
+  await animateCraneTo(bay, stackY(destIndex) + BOX_H + 0.32, heavy ? 0.55 : 0.46);
+  const matchedBefore = new Set();
+  for (let b = 0; b < level.bays; b++) if (bayMatches(level, state, b)) matchedBefore.add(b);
   const result = applyMove(level, state, from, bay);
   state = result.state;
-  if (heldMesh) heldMesh.rotation.z = 0;
-  holding = null; heldMesh = null;
-  syncContainerPositions();
+  const landed = heldMesh;
+  if (landed) landed.rotation.z = 0;
+  holding = null; heldMesh = null; swing = 0; swingVel = 0;
+  syncContainerPositions(); syncFocusRing();
   renderer.shadowMap.needsUpdate = true;
-  sfx.clank();
-  puffDust(bayX(level, bay), stackY(destIndex) + 0.1, 0);
-  if (settings.shake) trauma = Math.max(trauma, 0.22);
-  updateHUD();
-  if (state.matched > matchedBefore && state.status === 'playing') {
-    sfx.stamp();
-    pop(`BAY ${bay + 1} STOWED`, 0.5, 0.36);
+  sfx.clank(heavy);
+  settleBounce(landed);
+  puffDust(bayX(level, bay), stackY(destIndex) + 0.1, 0, heavy ? 48 : 34);
+  dustRing(bayX(level, bay), stackY(destIndex), 0);
+  if (settings.shake) trauma = Math.max(trauma, heavy ? 0.34 : 0.22);
+  // Name every bay this move stowed — source bay included (M3 fix:
+  // the flash used to name the drop bay even when lifting completed
+  // the source stack).
+  justStowed = new Set();
+  for (let b = 0; b < level.bays; b++) {
+    if (bayMatches(level, state, b) && !matchedBefore.has(b)) justStowed.add(b);
   }
-  await animateCraneTo(bay, BEAM_Y - 1.3, 0.45);
-  busy = false;
-  if (state.status === 'won') onWin();
-  else if (state.status === 'failed') onFail();
+  const stowedNow = [...justStowed]; // updateHUD consumes justStowed
+  updateHUD();
+  pulseHud();
+  if (stowedNow.length && state.status === 'playing') {
+    sfx.stamp();
+    const names = stowedNow.map((b) => `BAY ${b + 1}`).join(' & ');
+    pop(`${names} STOWED`, 0.5, 0.36);
+    pop(`+${stowedNow.length * 100}`, 0.82, 0.3);
+  }
+  await animateCraneTo(bay, BEAM_Y - 1.3, 0.38);
   return true;
 }
 function onWin() {
+  hideToast();
+  for (let b = 0; b < level.bays; b++) {
+    setTimeout(() => { puffDust(bayX(level, b), 1.6, 0, 22); dustRing(bayX(level, b), 0, 0); }, b * 110);
+  }
   const rank = rankFor(level, state);
   const score = scoreFor(level, state);
   const prev = progress.best[level.id];
   if (!prev || state.moves < prev.moves) {
     progress.best[level.id] = { moves: state.moves, rank, score };
   }
-  progress.unlocked = Math.max(progress.unlocked, Math.min(LEVELS.length, level.id + 1));
+  earnedUnlocked = Math.max(earnedUnlocked, Math.min(LEVELS.length, level.id + 1));
+  progress.unlocked = Math.max(progress.unlocked, earnedUnlocked);
   saveProgress();
   sfx.horn(); flash();
   pop(`RANK ${rank}`, 0.5, 0.3);
@@ -919,6 +1059,7 @@ function onWin() {
   setTimeout(() => { updateMenu(); showScreen('complete'); }, 950);
 }
 function onFail() {
+  hideToast();
   sfx.bell();
   const reasons = {
     budget: ['Out of moves', `The budget is spent with ${state.matched} of ${level.bays} bays stowed. Restow it fresh — park blockers once, not twice.`],
@@ -932,7 +1073,7 @@ function onFail() {
   setTimeout(() => showScreen('gameover'), 950);
 }
 function restart() {
-  if (busy) return;
+  if (busy) { tapQueue.length = 0; toast('Crane mid-swing — restow lands when it settles.'); return; }
   startLevel(level.id);
   toast('Yard restowed fresh — manifest unchanged.');
 }
@@ -957,6 +1098,18 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   raycaster.setFromCamera(ndc, camera);
   const hits = raycaster.intersectObjects(bayPads, false);
   if (hits.length) tapBay(hits[0].object.userData.bay);
+});
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (screen !== 'playing' || event.pointerType === 'touch') return;
+  const ndc = new THREE.Vector2(
+    (event.clientX / innerWidth) * 2 - 1,
+    -(event.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(bayPads, false);
+  if (hits.length && hits[0].object.userData.bay !== focusBay) {
+    focusBay = hits[0].object.userData.bay;
+    syncFocusRing();
+  }
 });
 addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -1045,6 +1198,7 @@ function animate(now) {
   elapsed += dt;
   updateTweens(dt);
   updateDust(dt);
+  updateDustRings(dt);
   // Idle life: crane sway on the menu, water drift, gulls, clouds.
   if (screen === 'menu' && !busy) {
     trolley.position.x = Math.sin(elapsed * 0.16) * 6.5;
@@ -1070,6 +1224,18 @@ function animate(now) {
   if (focusRing && focusRing.visible) {
     const s = 1 + Math.sin(elapsed * 3.2) * 0.045;
     focusRing.scale.set(s, s, 1);
+    focusRing.material.color.setHex(
+      elapsed < ringFlashUntil ? 0xb3542e : holding !== null ? 0xd9a441 : 0xf3ead6);
+  }
+  // Pendulum integration for the held box between crane beats.
+  if (heldMesh && !busy) {
+    swingVel += (-swing * 9 - swingVel * 1.4) * dt;
+    swing += swingVel * dt;
+    heldMesh.rotation.z = swing;
+    heldMesh.position.x = spreader.position.x + Math.sin(swing) * 1.6;
+  } else if (heldMesh) {
+    swingVel += (-swing * 9 - swingVel * 1.4) * dt;
+    swing += swingVel * dt;
   }
   syncCables();
   trauma = Math.max(0, trauma - dt * 1.7);
@@ -1112,6 +1278,7 @@ window.__gantry = {
     failReason: state.failReason,
     holding,
     busy,
+    queued: tapQueue.length,
     focusBay,
     unlocked: progress.unlocked,
     score: scoreFor(level, state),

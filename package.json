@@ -1,6 +1,6 @@
 {
   "name": "gantry-yard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The Gantry Yard — a 3D container-yard stacking puzzle. Work the gantry crane at dawn and stow every bay exactly as the harbour manifest reads.",
   "type": "module",
   "private": true,

@@ -1,4 +1,4 @@
-// The Gantry Yard v0.2.0 — deterministic container-yard sim.
+// The Gantry Yard v0.3.0 — deterministic container-yard sim.
 // Pure: no DOM, no canvas, no Math.random. Stacks are arrays of
 // container objects (bottom -> top). One move = crane picks the top
 // container of one bay and drops it on another bay.
@@ -6,7 +6,7 @@
 // are fully modelled here and unit-tested, but M1 yards do not bind
 // them yet — they unlock at M4. The UI shows them as "?" chips.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 // Container colours: weathered harbour paint, each with a stencil
 // code painted on the box so colour is never the only signal.
@@ -399,7 +399,9 @@ export function scoreFor(level, state) {
   }
   const spare = Math.max(0, level.budget - state.moves);
   const atPar = state.moves <= level.par ? 250 : 0;
-  return 1000 + spare * 150 + atPar;
+  // Base scales with par so a Manifest Day clear outscores First
+  // Lift (M3: flat 1550 at par on every yard read as no reward).
+  return 600 + level.par * 100 + spare * 150 + atPar;
 }
 
 export function rankFor(level, state) {

@@ -24,7 +24,9 @@ before your moves run out and the ship sails without you.
   full stack — is refused **by name** and costs no move.
 - Buried boxes must wait: park the blockers somewhere, in the right
   order, or pay moves to undo the mess.
-- `R` restows the yard fresh, `P` pauses, `M` mutes.
+- `R` restows the yard fresh, `P` pauses, `M` mutes. Taps made
+  mid-swing are buffered and run in order — a fast second tap is
+  never eaten by the crane animation.
 
 Later yards bind the sealed systems on the manifest: **crane fuel**
 (every lift burns), **heavy boxes** (reinforced bays only, triple
@@ -33,7 +35,7 @@ weight) and **fragile boxes** (nothing on top), and **the tide**
 already modelled and unit-tested in the sim; they unlock as the
 sprint's milestones land.
 
-## Yards (v0.2.0)
+## Yards (v0.3.0)
 
 | Yard | Name | Teaches | Par | Budget |
 | --- | --- | --- | --- | --- |
@@ -64,9 +66,12 @@ fail every yard (random wins 0/500 seeded trials per yard).
   `Math.random`): stack state, named denials, win check, exact A*
   solver, and the fuel/heavy/fragile/tide depth systems.
 - `game.js` owns the dawn quay scene (gantry crane hero, ship at
-  berth, harbour water, gulls), crane lift/swing/drop animation,
-  dust and clank juice (Web Audio), and the custom harbour-manifest
-  UI kit — stencil type, riveted plates, stamped manifest rows.
+  berth, harbour water, gulls), crane lift/swing/drop animation
+  with pendulum sway and settle bounce, dust rings, layered Web
+  Audio (winch hum pitched by load, spreader lock, swing whoosh,
+  drop thud, manifest stamp, ship horn), input buffering, and the
+  custom harbour-manifest UI kit — stencil type, riveted plates,
+  stamped manifest rows.
 - Accessibility: volume, shake, flash, music, SFX, large-text and
   high-contrast toggles, persisted in `localStorage` with progress.
 
