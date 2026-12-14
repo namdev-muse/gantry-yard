@@ -1,4 +1,4 @@
-// The Gantry Yard v0.4.0 — headless render + interaction check.
+// The Gantry Yard v0.5.0 — headless render + interaction check.
 // Drives the real game through its public hooks, keys and buttons:
 // menu, a full solver-route win on yard 1, named denials, pause,
 // settings/accessibility toggles, restart and a budget game-over.
@@ -24,7 +24,7 @@ try {
   const { page } = game;
   await game.goto('');
   let inf = await info(page);
-  check('menu renders over the live yard', inf.screen === 'menu' && inf.version === '0.4.0');
+  check('menu renders over the live yard', inf.screen === 'menu' && inf.version === '0.5.0');
   check('menu shows 12 yard cards', await page.locator('.yard-card').count() === 12);
   check('yard 2 locked before any clear',
     await page.locator('.yard-card').nth(1).isDisabled());

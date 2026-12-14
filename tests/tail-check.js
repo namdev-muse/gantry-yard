@@ -1,4 +1,4 @@
-// The Gantry Yard v0.4.0 — tail check: deep links, portrait fit and
+// The Gantry Yard v0.5.0 — tail check: deep links, portrait fit and
 // HUD/manifest overflow at the size-sweep viewports.
 // Run: node tests/tail-check.js
 import path from 'node:path';

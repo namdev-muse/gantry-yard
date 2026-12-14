@@ -1,4 +1,4 @@
-// The Gantry Yard v0.4.0 — bot harness. The BFS solver route must
+// The Gantry Yard v0.5.0 — bot harness. The BFS solver route must
 // clear every yard at exactly par through public moves; random,
 // always-same-pair and no-input bots must fail every yard.
 // One-strategy play must never win (depth gate).

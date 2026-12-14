@@ -1,4 +1,4 @@
-// The Gantry Yard v0.4.0 — smoke tests for the pure sim.
+// The Gantry Yard v0.5.0 — smoke tests for the pure sim.
 // Run: node --max-old-space-size=4096 tests/smoke.js
 import fs from 'node:fs';
 import {
@@ -12,7 +12,7 @@ function check(name, cond, extra) {
   else { failed++; console.error('  FAIL ' + name + (extra !== undefined ? ' — ' + extra : '')); }
 }
 
-check('version is 0.4.0', VERSION === '0.4.0', VERSION);
+check('version is 0.5.0', VERSION === '0.5.0', VERSION);
 check('twelve yards (M2)', LEVELS.length === 12);
 check('par curve sawtooths upward (4,5,5,6,7,6,7,8,7,8,9,10)',
   JSON.stringify(LEVELS.map((l) => l.par)) === '[4,5,5,6,7,6,7,8,7,8,9,10]',
@@ -217,11 +217,11 @@ function synthetic(overrides) {
 
 // Version consistency across shipped files.
 for (const [file, needle] of [
-  ['package.json', '"version": "0.4.0"'],
-  ['index.html', 'style.css?v=0.4.0'],
-  ['index.html', 'game.js?v=0.4.0'],
-  ['game.js', 'v0.4.0'],
-  ['style.css', 'v0.4.0'],
+  ['package.json', '"version": "0.5.0"'],
+  ['index.html', 'style.css?v=0.5.0'],
+  ['index.html', 'game.js?v=0.5.0'],
+  ['game.js', 'v0.5.0'],
+  ['style.css', 'v0.5.0'],
 ]) {
   const text = fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   check(`${file} carries ${needle}`, text.includes(needle));
