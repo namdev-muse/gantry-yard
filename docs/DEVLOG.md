@@ -1,5 +1,18 @@
 # Devlog — The Gantry Yard
 
+## v1.0.0 — M6 release (2026-12-14)
+
+The dawn shift ships. Twelve yards, one crane, and a manifest that
+never tells you which lifts to make. Release polish only: yard-card
+metadata wraps instead of ellipsising when bests exist, the menu
+tagline holds one line, and the HUD rivets clear the plate edge.
+The PEAK scorecard from the M5 pass stands at 2.5 average with no
+category below 2, and the final live playthrough cleared at par —
+both release gates green, so v1.0.0 is tagged. Fuel, fragile and
+heavy boxes, and the tide all bind by Manifest Day; the solver
+certifies every par under those same rules, and random, greedy,
+never-park and no-input bots fail every yard.
+
 ## v0.5.0 — M5 PEAK graphics + menu max-out (2026-12-14)
 
 Authored-forms pass on the dawn port: containers gained corrugated
