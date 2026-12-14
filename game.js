@@ -1,4 +1,4 @@
-// The Gantry Yard v0.4.0 — 3D container-yard stacking puzzle.
+// The Gantry Yard v0.5.0 — 3D container-yard stacking puzzle.
 // Three.js 0.160.0 via CDN import map, no build step. Sim in
 // physics.js (pure/deterministic); this file owns scene, crane
 // animation, manifest UI, audio and input. Discrete taps only.
@@ -131,7 +131,7 @@ try {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const rendererName = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
   if (/swiftshader|llvmpipe|software/i.test(rendererName)) {
-    renderer.setPixelRatio(0.6); // adaptive: keep headless checks interactive
+    renderer.setPixelRatio(0.5); // adaptive: keep headless checks interactive
     renderer.shadowMap.autoUpdate = false; // static shadow bake on software GL
     renderer.shadowMap.needsUpdate = true;
   }
@@ -139,12 +139,12 @@ try {
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 1.18;
 $('canvas-wrap').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xf0c49a, 42, 110);
-const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 260);
+const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 900);
 const camBase = new THREE.Vector3(0, 11.8, 20.8);
 const camLook = new THREE.Vector3(0, 3.4, -0.6);
 let trauma = 0;
@@ -162,10 +162,14 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0x9fc4d8, 0.55);
 fill.position.set(16, 10, 18);
 scene.add(fill);
+// Dawn rim from behind the ship: separates crane + stacks from sky (M5).
+const rim = new THREE.DirectionalLight(0xffb37a, 1.15);
+rim.position.set(-10, 9, -26);
+scene.add(rim);
 
 // Dawn sky dome: slate blue up top melting to peach at the horizon.
 const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(150, 24, 16),
+  new THREE.SphereGeometry(420, 24, 16),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {},
@@ -173,11 +177,18 @@ const sky = new THREE.Mesh(
     fragmentShader: `varying vec3 vP;
       void main(){
         float h = clamp(normalize(vP).y, -0.08, 1.0);
-        vec3 horizon = vec3(0.99, 0.76, 0.55);
-        vec3 mid = vec3(0.86, 0.72, 0.62);
+        vec3 horizon = vec3(0.941, 0.769, 0.604);
+        vec3 mid = vec3(0.90, 0.74, 0.60);
         vec3 top = vec3(0.42, 0.56, 0.70);
-        vec3 c = mix(horizon, mid, smoothstep(0.0, 0.22, h));
+        vec3 c = mix(horizon, mid, smoothstep(0.02, 0.38, h));
         c = mix(c, top, smoothstep(0.18, 0.75, h));
+        vec3 dir = normalize(vP);
+        float sunAmt = pow(max(dot(dir, normalize(vec3(-0.62, 0.16, -0.77))), 0.0), 18.0);
+        c += vec3(1.0, 0.62, 0.30) * sunAmt * 0.55;
+        float core = pow(max(dot(dir, normalize(vec3(-0.62, 0.16, -0.77))), 0.0), 220.0);
+        c += vec3(1.0, 0.85, 0.60) * core * 0.9;
+        float dither = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        c += (dither - 0.5) / 255.0 * 5.0;
         gl_FragColor = vec4(c, 1.0);
       }`,
   }));
@@ -225,9 +236,55 @@ function containerTexture(colour, kind) {
       g.fillStyle = '#f3ead6'; g.font = '800 34px "Arial Narrow", Arial, sans-serif';
       g.fillText('HEAVY LIFT', 30, h - 26);
     } else if (kind === 'fragile') {
-      g.fillStyle = 'rgba(243,234,214,0.92)'; g.fillRect(0, h - 58, w, 42);
+      g.fillStyle = 'rgba(243,234,214,0.96)'; g.fillRect(0, h - 66, w, 50);
       g.fillStyle = '#a33b2a'; g.font = '800 34px "Arial Narrow", Arial, sans-serif';
-      g.fillText('FRAGILE', 30, h - 26);
+      g.fillText('FRAGILE — NOTHING ON TOP', 30, h - 30);
+    }
+  });
+  containerTexCache.set(key, tex);
+  return tex;
+}
+function roofTexture(colour) {
+  const key = `roof:${colour}`;
+  if (containerTexCache.has(key)) return containerTexCache.get(key);
+  const tex = canvasTexture(512, 288, (g, w, h) => {
+    g.fillStyle = COLOURS[colour].css; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 36) {
+      g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(x, 0, 11, h);
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x + 23, 0, 11, h);
+    }
+    let seed = [...key].reduce((a, ch) => a + ch.charCodeAt(0) * 17, 3);
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = 0; i < 30; i++) {
+      g.fillStyle = `rgba(122,66,34,${0.05 + rnd() * 0.15})`;
+      g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 8 + rnd() * 30, 4 + rnd() * 12, 0, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+  });
+  containerTexCache.set(key, tex);
+  return tex;
+}
+function endTexture(colour, kind) {
+  const key = `end:${colour}:${kind}`;
+  if (containerTexCache.has(key)) return containerTexCache.get(key);
+  const tex = canvasTexture(288, 224, (g, w, h) => {
+    g.fillStyle = COLOURS[colour].css; g.fillRect(0, 0, w, h);
+    // Twin doors with four locking rods and handles.
+    g.fillStyle = 'rgba(0,0,0,0.30)'; g.fillRect(w / 2 - 3, 0, 6, h);
+    for (const x of [34, 104, 178, 248]) {
+      g.fillStyle = 'rgba(255,255,255,0.20)'; g.fillRect(x, 8, 7, h - 16);
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(x + 8, 8, 6, h - 16);
+      g.fillStyle = 'rgba(20,26,32,0.85)'; g.fillRect(x - 4, h / 2 - 6, 24, 11);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(0, h - 15, w, 15);
+    if (kind === 'fragile') {
+      g.fillStyle = 'rgba(243,234,214,0.95)'; g.fillRect(0, 16, w, 40);
+      g.fillStyle = '#a33b2a'; g.font = '800 32px "Arial Narrow", Arial, sans-serif';
+      g.textAlign = 'center'; g.fillText('FRAGILE', w / 2, 47);
+    } else if (kind === 'heavy') {
+      g.fillStyle = 'rgba(20,26,32,0.88)'; g.fillRect(0, 16, w, 40);
+      g.fillStyle = '#f3ead6'; g.font = '800 32px "Arial Narrow", Arial, sans-serif';
+      g.textAlign = 'center'; g.fillText('HEAVY', w / 2, 47);
     }
   });
   containerTexCache.set(key, tex);
@@ -260,7 +317,7 @@ function waterTexture() {
     }
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(10, 5);
+  tex.repeat.set(22, 14);
   return tex;
 }
 function plateTexture(text) {
@@ -332,9 +389,9 @@ scene.add(world);
 }
 const waterTex = waterTexture();
 const water = new THREE.Mesh(
-  new THREE.PlaneGeometry(320, 190),
+  new THREE.PlaneGeometry(760, 520),
   new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.35, metalness: 0.1 }));
-water.rotation.x = -Math.PI / 2; water.position.set(0, -0.85, -104);
+water.rotation.x = -Math.PI / 2; water.position.set(0, -0.85, -272);
 world.add(water);
 
 // Ship at berth behind the yard: hull, deck boxes, bridge, funnel.
@@ -442,6 +499,48 @@ world.add(water);
     world.add(cloud);
   }
 }
+// Distant harbour layer (M5): sister crane silhouette + headland.
+{
+  const sil = new THREE.MeshStandardMaterial({ color: 0x6b5a52, roughness: 0.9 });
+  const far = new THREE.Group();
+  for (const dx of [-7, 7]) far.add(box(0.7, 15, 0.7, sil, dx, 7.5, 0, false));
+  far.add(box(17, 1.1, 1.1, sil, 0, 15.2, 0, false));
+  far.add(box(0.25, 6, 0.25, sil, -2, 12, 0, false));
+  far.add(box(3.4, 1.6, 2, sil, -2, 8.6, 0, false));
+  far.position.set(-46, 0, -58);
+  world.add(far);
+  const headland = new THREE.Mesh(new THREE.ConeGeometry(26, 9, 7),
+    new THREE.MeshStandardMaterial({ color: 0x7d7468, roughness: 1 }));
+  headland.scale.set(1.6, 1, 0.55);
+  headland.position.set(58, 2.2, -72);
+  world.add(headland);
+  // Foam line where harbour water meets the quay wall.
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(86, 0.9),
+    new THREE.MeshBasicMaterial({ color: 0xeaf2e8, transparent: true, opacity: 0.5 }));
+  foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.62, -13.2);
+  foam.name = 'foam';
+  world.add(foam);
+  // Foreground dressing: rope coils + pallet stacks (never in the play path).
+  const ropeMat = new THREE.MeshStandardMaterial({ color: 0xb49a6e, roughness: 0.95 });
+  for (const [x, z] of [[-9.5, 6.1], [9.8, 6.3], [4.5, 7.4]]) {
+    for (let j = 0; j < 3; j++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.52 - j * 0.09, 0.11, 8, 20), ropeMat);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(x, 0.12 + j * 0.17, z);
+      coil.castShadow = true;
+      world.add(coil);
+    }
+  }
+  for (const [x, z] of [[-14.5, 6.6], [15, 6.2]]) {
+    for (let j = 0; j < 4; j++) world.add(box(1.9, 0.14, 1.5, MAT.timber, x, 0.12 + j * 0.2, z));
+  }
+  // Painted pedestrian walkway across the foreground apron.
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(44, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0x66766a, roughness: 0.95 }));
+  walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.018, 8.6);
+  walk.receiveShadow = true;
+  world.add(walk);
+}
 // Gulls: two flapping wing planes on lazy circles.
 const gulls = [];
 for (let i = 0; i < 7; i++) {
@@ -476,16 +575,20 @@ function containerMaterials(colour, kind) {
         map: containerTexture(colour, kind), roughness: 0.62, metalness: 0.28 }),
       plain: new THREE.MeshStandardMaterial({
         color: COLOURS[colour].hex, roughness: 0.68, metalness: 0.28 }),
+      roof: new THREE.MeshStandardMaterial({
+        map: roofTexture(colour), roughness: 0.72, metalness: 0.25 }),
+      end: new THREE.MeshStandardMaterial({
+        map: endTexture(colour, kind), roughness: 0.66, metalness: 0.28 }),
     });
   }
   return containerMatCache.get(key);
 }
 function makeContainerMesh(spec, background = false) {
   const group = new THREE.Group();
-  const { side, plain } = containerMaterials(spec.colour, spec.kind);
+  const { side, plain, roof, end } = containerMaterials(spec.colour, spec.kind);
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(BOX_W, BOX_H, BOX_D),
-    [plain, plain, plain, plain, side, side]);
+    [end, end, roof, plain, side, side]);
   body.position.y = BOX_H / 2;
   body.castShadow = !background; body.receiveShadow = true;
   group.add(body);
@@ -499,6 +602,26 @@ function makeContainerMesh(spec, background = false) {
     }
     group.add(box(BOX_W + 0.04, 0.07, BOX_D + 0.04, plain, 0, BOX_H - 0.01, 0));
     group.add(box(BOX_W + 0.04, 0.1, BOX_D + 0.04, postMat, 0, 0.04, 0));
+    if (spec.kind === 'fragile') {
+      // Cream guard rails + rust corner caps: reads at a glance (M5).
+      for (const dz of [-BOX_D / 2 - 0.02, BOX_D / 2 + 0.02]) {
+        group.add(box(BOX_W + 0.1, 0.09, 0.09, MAT.craneCream, 0, BOX_H + 0.05, dz));
+      }
+      for (const dx of [-BOX_W / 2, BOX_W / 2]) {
+        group.add(box(0.24, 0.24, BOX_D + 0.12,
+          new THREE.MeshStandardMaterial({ color: 0xa33b2a, roughness: 0.6 }), dx, BOX_H + 0.02, 0));
+      }
+    } else if (spec.kind === 'heavy') {
+      // Steel skid + diagonal lashing chains on both faces.
+      group.add(box(BOX_W + 0.22, 0.16, BOX_D + 0.22, MAT.steelDark, 0, -0.02, 0));
+      for (const dz of [-BOX_D / 2 - 0.05, BOX_D / 2 + 0.05]) {
+        for (const sgn of [-1, 1]) {
+          const chain = box(2.5, 0.07, 0.07, MAT.bollard, 0, BOX_H / 2, dz);
+          chain.rotation.z = sgn * 0.42;
+          group.add(chain);
+        }
+      }
+    }
   }
   group.userData.spec = spec;
   return group;
@@ -551,9 +674,41 @@ let trolley; let spreader; let cables = [];
   // Operator cab hanging under the beam near the right leg.
   const cab = box(1.7, 1.8, 1.7, MAT.craneCream, 10.2, BEAM_Y - 1.7, 0);
   const cabGlass = box(1.74, 0.85, 1.5,
-    new THREE.MeshStandardMaterial({ color: 0x2b4a56, roughness: 0.2, metalness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0x2b4a56, roughness: 0.2, metalness: 0.4, emissive: 0xffc978, emissiveIntensity: 0.35 }),
     10.2, BEAM_Y - 1.45, 0);
   crane.add(cab, cabGlass);
+  // Beam nameplate + festoon lamps + hazard-striped leg bases (M5).
+  const nameTex = canvasTexture(1024, 96, (g, w, h) => {
+    g.fillStyle = '#33424e'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#d9a441'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#f3ead6'; g.font = '800 54px "Arial Narrow", Arial, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('BERTH 7 · DAWN SHIFT · SWL 40 T', w / 2, h / 2 + 2);
+  });
+  const nameplate = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.92, 0.14),
+    new THREE.MeshStandardMaterial({ map: nameTex, roughness: 0.55, metalness: 0.3 }));
+  nameplate.position.set(0, BEAM_Y + 0.55, 1.32);
+  crane.add(nameplate);
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xffe2ae, emissive: 0xffc978, emissiveIntensity: 1.8 });
+  for (let i = 0; i < 11; i++) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lampMat);
+    lamp.position.set(-10 + i * 2, BEAM_Y - 0.92 - Math.abs(i - 5) * 0.03, 1.05);
+    crane.add(lamp);
+  }
+  const hazardTex = canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = '#d9a441'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#22303a';
+    for (let x = -h; x < w; x += 42) {
+      g.beginPath(); g.moveTo(x, h); g.lineTo(x + 21, h); g.lineTo(x + 21 + h, 0); g.lineTo(x + h, 0); g.fill();
+    }
+  });
+  hazardTex.wrapS = hazardTex.wrapT = THREE.RepeatWrapping;
+  const hazardMat = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 });
+  for (const sideX of [-11.8, 11.8]) {
+    for (const dz of [-1.7, 1.7]) {
+      crane.add(box(0.72, 1.5, 0.72, hazardMat, sideX, 0.95, dz));
+    }
+  }
   // Trolley + spreader + cables (animated).
   trolley = new THREE.Group();
   trolley.add(box(2.0, 0.7, 2.3, MAT.steelDark, 0, 0, 0));
@@ -1259,8 +1414,9 @@ function resize() {
   const portrait = h > w;
   // Portrait: pull far back so all six bays + crane legs fit the
   // narrow horizontal field (verified by eye at 1080x2340).
-  camBase.set(0, portrait ? 23 : 11.8, portrait ? 41 : 20.8);
-  camera.fov = portrait ? 54 : 46;
+  camBase.set(0, portrait ? 17.5 : 11.8, portrait ? 34.5 : 20.8);
+  camLook.set(0, portrait ? 2.0 : 3.4, -0.6);
+  camera.fov = portrait ? 56 : 46;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -1269,7 +1425,7 @@ resize();
 let lastTime = performance.now();
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = clamp((now - lastTime) / 1000, 0, 0.1);
+  const dt = clamp((now - lastTime) / 1000, 0, 0.25);
   lastTime = now;
   elapsed += dt;
   updateTweens(dt);
@@ -1322,7 +1478,8 @@ function animate(now) {
   trauma = Math.max(0, trauma - dt * 1.7);
   const shake = settings.shake ? trauma * trauma : 0;
   camera.position.set(
-    camBase.x + (Math.random() - 0.5) * shake * 0.7,
+    camBase.x + (screen === 'menu' ? Math.sin(elapsed * 0.07) * 1.6 : 0)
+      + (Math.random() - 0.5) * shake * 0.7,
     camBase.y + (Math.random() - 0.5) * shake * 0.5,
     camBase.z);
   camera.lookAt(camLook);

@@ -1,4 +1,4 @@
-/* The Gantry Yard v0.4.0 — harbour manifest / stencil / riveted
+/* The Gantry Yard v0.5.0 — harbour manifest / stencil / riveted
    plate UI kit, custom-authored for this game. Palette: dawn sky,
    weathered teal, rust, cream paper, slate ink, mustard stencil. */
 :root {
@@ -306,3 +306,39 @@ body.high-contrast .hint, body.high-contrast .menu-blurb { color: #10181e; }
   border-radius: 3px; padding: 3px 14px; color: #fff3d6;
   text-shadow: 0 2px 0 var(--rust-dark); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .chip-low { animation: none; } }
+
+/* ---- M5 PEAK: HUD/manifest nowrap, slimmer showpiece menu ---- */
+.hud-plate > * { flex: none; }
+#hud-yard { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34vw; }
+#hud-moves-left { white-space: nowrap; }
+.rivet-btn { flex: none; }
+#manifest { width: 282px; }
+.manifest-row .bay-no { width: 47px; }
+.manifest-row .boxes { flex-wrap: nowrap; }
+.box-chip { min-width: 27px; }
+.chip-row { flex-wrap: nowrap; }
+.chip { white-space: nowrap; font-size: 10px; letter-spacing: -.01em; padding: 6px 1px; overflow: hidden; }
+.intro { top: 17%; width: 94vw; font-size: clamp(24px, 3.6vw, 44px); }
+.panel-menu { width: min(980px, 96vw);
+  background: linear-gradient(180deg, #f8f0dc, var(--paper) 35%, #ecdfc2); }
+.panel-menu::after { content: ""; position: absolute; top: -11px; left: 44px; width: 96px; height: 22px;
+  transform: rotate(-3deg); background: rgba(217,164,65,.55);
+  border-left: 1px dashed rgba(34,48,58,.3); border-right: 1px dashed rgba(34,48,58,.3); }
+.yard-card:disabled { opacity: .62; }
+#controls-line { max-width: 96vw; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px), (orientation: portrait) {
+  #hud-yard { max-width: 52vw; }
+  #manifest { width: auto; }
+  .intro { top: 15%; }
+}
+
+/* M5 fix-up after eye-check: HUD fit at yard 12, card names */
+#hud { width: min(1090px, 98vw); }
+.hud-plate { gap: 13px; padding: 10px 18px; }
+#hud-yard { max-width: 27vw; font-size: clamp(13px, 1.45vw, 18px); }
+#hud-moves, #hud-matched, #hud-score { font-size: clamp(11.5px, 1.2vw, 14.5px); }
+.yard-card .yc-name { font-size: 14px; letter-spacing: 0; }
+@media (max-width: 900px), (orientation: portrait) {
+  .hud-plate { flex-wrap: wrap; }
+  #hud-yard { max-width: 60vw; }
+}

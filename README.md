@@ -48,7 +48,7 @@ can miss the tide, weight limits restrict where blockers may park,
 and fuel prices every exploratory lift. Cutting 2 fuel makes yards
 11–12 unsolvable — the tank genuinely binds.
 
-## Yards (v0.4.0)
+## Yards (v0.5.0)
 
 | Yard | Name | Teaches | Par | Budget |
 | --- | --- | --- | --- | --- |
