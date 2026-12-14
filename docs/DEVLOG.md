@@ -1,5 +1,21 @@
 # Devlog — The Gantry Yard
 
+## v0.3.0 — M3 feel (2026-12-14)
+
+The crane got its weight. Held boxes now swing on a real pendulum
+(lagging the trolley's acceleration, settling through the drop),
+landed boxes squash-and-rebound with a dust ring, and every beat
+has its own voice: winch hum pitched down under a heavy box,
+spreader-lock clack, swing whoosh, layered drop thud with chain
+rattle, manifest stamp thump. Taps during a swing are buffered
+and run in order instead of vanishing. The STOWED flash names
+every bay a move actually completed — including the source bay
+it used to misname — score scales with par so Manifest Day
+outscores First Lift, clears under the `?unlock=1` playtest link
+now persist their bests (without persisting the cheat), the
+holding prompt names heavy/fragile boxes, and yard cards stagger
+in over the live dawn yard.
+
 ## v0.2.0 — M2 level craft (2026-12-14)
 
 Twelve yards on the manifest. Yards 4–12 join the teaching trio
